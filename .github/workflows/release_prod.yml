@@ -80,6 +80,24 @@ jobs:
           echo "keyAlias=$KEY_ALIAS" >> android/key.properties
           echo "storeFile=upload-keystore.jks" >> android/key.properties
 
+      # Dice solo se le chiavi delle statistiche ci sono, mai il loro valore:
+      # senza, l'app esce con le statistiche spente e nessun errore.
+      - name: 📊 Check statistics keys
+        env:
+          TGA_API_KEY: ${{ secrets.TGA_API_KEY }}
+          TGA_SERVER_URL: ${{ vars.TGA_SERVER_URL }}
+        run: |
+          if [[ "$TGA_API_KEY" == proj_* ]]; then
+            echo "Chiave statistiche (segreto TGA_API_KEY): presente"
+          else
+            echo "::warning::Chiave statistiche (segreto TGA_API_KEY): mancante o non inizia con proj_ — statistiche spente"
+          fi
+          if [[ "$TGA_SERVER_URL" == https://* ]]; then
+            echo "Server statistiche (variabile TGA_SERVER_URL): presente"
+          else
+            echo "::warning::Server statistiche (variabile TGA_SERVER_URL): mancante o non inizia con https:// — statistiche spente"
+          fi
+
       - name: 🏗️ Build PROD AppBundle (AAB) & APK
         env:
           # Anonymous statistics: without them the build ships with them off.

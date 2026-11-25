@@ -205,6 +205,7 @@ Prima del primo rilascio con le statistiche. Senza questi passi la build di prod
 - [ ] GitHub → Settings → Secrets and variables → Actions:
   - segreto `TGA_API_KEY` con la chiave `proj_…`;
   - variabile `TGA_SERVER_URL` con `https://api.tgram-analytics.com`.
+  - Attenzione: l'indirizzo va nella scheda **Variables**, non in Secrets. Verifica: nel rilascio di produzione il passo «📊 Check statistics keys» scrive «presente» per entrambe, oppure un avviso giallo se ne manca una.
 - [ ] Play Console → Contenuti dell'app → **Sicurezza dei dati**:
   - dati raccolti: «Attività nell'app → Interazioni con l'app» e «Informazioni e prestazioni dell'app → Diagnostica»;
   - non condivisi con terze parti; cifrati in transito; raccolta facoltativa (si spegne nelle Impostazioni); scopo «Analisi»;

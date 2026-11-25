@@ -171,6 +171,21 @@ class ReleaseProdTest(unittest.TestCase):
                         if s.get('uses', '').startswith('actions/checkout@'))
         self.assertIn('already points to another commit', job_steps[checkout + 1]['run'])
 
+    def test_statistics_keys_reported_without_values(self):
+        job_steps = list(steps(self.workflow))
+        build = next(i for i, s in enumerate(job_steps) if 'Build PROD' in s.get('name', ''))
+        check = job_steps[build - 1]
+        self.assertEqual(check['env'], job_steps[build]['env'])
+        script = check['run']
+        # Stessi requisiti dell'app: chiave `proj_`, indirizzo `https://`.
+        self.assertIn('proj_', script)
+        self.assertIn('https://', script)
+        self.assertIn('::warning', script)
+        # Mai il valore: solo presente o mancante.
+        for line in script.splitlines():
+            if 'echo' in line:
+                self.assertNotIn('$TGA_', line)
+
 
 class WhatsNewTest(unittest.TestCase):
     def test_whatsnew_length(self):
