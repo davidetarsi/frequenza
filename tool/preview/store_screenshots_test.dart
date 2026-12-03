@@ -45,45 +45,45 @@ const _copy = {
   'it': {
     'radio': (
       'Gira la manopola.\nAtterri in un altro paese.',
-      'Una radio in diretta, ovunque nel mondo:\nla rotta, i chilometri e l\'ora locale.',
+      'Una radio in diretta, ovunque nel mondo: la rotta, i chilometri e l\'ora locale.',
     ),
     'diary': (
-      'Il tuo diario\ndi viaggio.',
-      'La mappa si accende dei paesi\nche hai ascoltato, e per quanto.',
+      'Il tuo diario di viaggio.',
+      'La mappa si accende dei paesi che hai ascoltato, e per quanto.',
     ),
     'favorites': (
-      'Le radio che ami,\na portata di cuore.',
-      'Un tocco sul cuore e la stazione\nfinisce tra i preferiti.',
+      'Le radio che ami, a portata di cuore.',
+      'Un tocco sul cuore e la stazione finisce tra i preferiti.',
     ),
     'songs': (
-      'Le canzoni che senti,\nsalvate con un tocco.',
-      'Poi le ritrovi su Spotify,\nYouTube o Amazon Music.',
+      'Le canzoni che senti, salvate con un tocco.',
+      'Poi le ritrovi su Spotify, YouTube o Amazon Music.',
     ),
     'light': (
-      'Di giorno o di notte,\nla radio è con te.',
-      'Tema chiaro o scuro, e la musica\ncontinua a schermo spento.',
+      'Di giorno o di notte, la radio è con te.',
+      'Tema chiaro o scuro, e la musica continua a schermo spento.',
     ),
   },
   'en': {
     'radio': (
       'Turn the dial.\nLand in another country.',
-      'A live station anywhere in the world:\nthe route, the distance and the local time.',
+      'A live station anywhere in the world: the route, the distance and the local time.',
     ),
     'diary': (
-      'Your travel\ndiary.',
-      'The map lights up with the countries\nyou have listened to, and for how long.',
+      'Your travel diary.',
+      'The map lights up with the countries you have listened to, and for how long.',
     ),
     'favorites': (
-      'The stations you love,\none heart away.',
-      'One tap on the heart saves\nthe station to your favourites.',
+      'The stations you love, one heart away.',
+      'One tap on the heart saves the station to your favourites.',
     ),
     'songs': (
-      'The songs you hear,\nsaved with one tap.',
-      'Find them later on Spotify,\nYouTube or Amazon Music.',
+      'The songs you hear, saved with one tap.',
+      'Find them later on Spotify, YouTube or Amazon Music.',
     ),
     'light': (
-      'Day or night,\nthe radio comes along.',
-      'Light or dark theme, and the music\nkeeps playing with the screen off.',
+      'Day or night, the radio comes along.',
+      'Light or dark theme, and the music keeps playing with the screen off.',
     ),
   },
 };
