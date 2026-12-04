@@ -23,3 +23,15 @@ la pagina a 390 e 1280 px in IT/EN e con tema chiaro/scuro: due immagini
 visibili, nessuna immagine mancante e nessuno scorrimento orizzontale.
 Le anteprime della pagina finiscono nella directory temporanea di sistema.
 Le schermate mostrano i widget Flutter, senza le barre del sistema operativo.
+
+## Screenshot del Play Store
+
+```sh
+flutter test tool/preview/store_screenshots_test.dart
+```
+
+Riscrive `fastlane/metadata/android/{it-IT,en-US}/images/phoneScreenshots/`
+con cinque immagini 1080×1920: radio, diario, preferiti, canzoni e tema
+chiaro, ognuna con titolo e sottotitolo nella lingua della scheda. Usa gli
+stessi dati dimostrativi di `capture_test.dart`; titoli e ordine sono in cima
+al file.
