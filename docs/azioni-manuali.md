@@ -191,11 +191,17 @@ debug non richiedono la chiave di produzione.
 
 ## 7. Produzione
 
-- [ ] Servono 14 giorni di fila con almeno 12 tester che hanno accettato l'invito e tengono l'app installata.
-- [ ] Nella dashboard della Play Console: **Richiedi accesso alla produzione**, un breve questionario sul test. Google risponde in circa una settimana.
+- [ ] Servono 14 giorni di fila con almeno 12 tester che hanno accettato l'invito e tengono l'app installata. Se manca qualcosa, la dashboard dice quanti giorni o tester.
+- [ ] Nella dashboard della Play Console: **Richiedi accesso alla produzione**. Il questionario chiede come hai trovato i tester e quanto erano coinvolti, che feedback hai ricevuto e cosa hai cambiato, a chi si rivolge l'app e perché è pronta. Risposte concrete: quelle vaghe sono il motivo di rifiuto più comune. Google risponde in circa una settimana.
+- [ ] In attesa della risposta:
+  - **Paesi della produzione:** Test e rilascio → Produzione → Paesi/regioni. Sono separati da quelli del test chiuso e all'inizio sono vuoti.
+  - **Sicurezza dei dati** come al punto 8, e la **scheda dello Store** (testi da `fastlane/metadata/`, screenshot, grafica): è quello che vede il pubblico.
+  - **Versione da promuovere:** una release fatta dopo aver impostato le chiavi delle statistiche (punto 8), con il passo «📊 Check statistics keys» che dice «presente» due volte e gli eventi visibili nel bot. Prima, aggiornare le novità in `distribution/whatsnew/`.
 - [ ] Dopo l'approvazione: Actions, poi «Promuovi in produzione», poi Run workflow.
-  - `version_code`: il numero dopo il `+` (`1` per `0.2.0+1`).
+  - `version_code`: il numero dopo il `+` (`8` per `0.4.3+8`).
   - `rollout`: `100`, o meno per partire piano.
+  - Serve il punto 6. Senza: Play Console → Test chiuso → la release → **Promuovi release** → Produzione.
+- [ ] Google revisiona anche la release di produzione (da qualche ora a qualche giorno). Con la **pubblicazione gestita** attiva (Panoramica pubblicazione), alla fine premi tu «Pubblica».
 
 ## 8. Statistiche d'uso (tgram-analytics)
 
