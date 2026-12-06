@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frequenza/features/radio/presentation/radio_page.dart';
 import 'package:frequenza/features/songs/application/saved_songs.dart';
 import 'package:frequenza/features/songs/domain/saved_song.dart';
+import 'package:frequenza/ui/theme/travel_radio_palette.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../favorites/favorites_test.dart' show station;
@@ -43,6 +44,30 @@ void main() {
     expect(bookmark, findsNothing);
     expect(bookmarked, findsOneWidget);
   });
+
+  for (final theme in ['light', 'dark']) {
+    testWidgets('the bookmark has the colour of the title, $theme theme', (
+      tester,
+    ) async {
+      // The radio screen is dark green in both themes.
+      SharedPreferences.setMockInitialValues({'app.themeMode': theme});
+      androidVersion(tester, 32);
+      final (audio, _) = await onAir(tester);
+      audio.trackTitles.add('Ana Moura - Desfado');
+      await tester.pumpAndSettle();
+
+      expect(
+        IconTheme.of(tester.element(bookmark)).color,
+        TravelRadioPalette.screenInk,
+      );
+      await tester.tap(bookmark);
+      await tester.pumpAndSettle();
+      expect(
+        IconTheme.of(tester.element(bookmarked)).color,
+        TravelRadioPalette.screenInk,
+      );
+    });
+  }
 
   testWidgets('tapping the title saves it too', (tester) async {
     androidVersion(tester, 32);
