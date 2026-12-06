@@ -17,8 +17,9 @@ request looks like.
 
 ## Running the app
 
-You need Flutter **3.38.5** (the version used in CI) with Android tooling.
-No account, key or secret is needed to run the app locally.
+You need Flutter **3.38.5** (the version used in CI) with Android tooling,
+plus Node.js and Python 3 for the checks below. No account, key or secret is
+needed to run the app locally.
 
 ```bash
 git clone https://github.com/davidetarsi/frequenza.git
