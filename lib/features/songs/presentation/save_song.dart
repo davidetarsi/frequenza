@@ -72,9 +72,10 @@ class SongBookmark extends ConsumerWidget {
     final size = _inPlayer
         ? RadioBarDesign.iconSize
         : IconTheme.of(context).size ?? SongBookmarkDesign.iconSize;
+    // The radio screen stays dark in both themes, like the title beside it.
     final color = _inPlayer
         ? TravelRadioPalette.screen
-        : IconTheme.of(context).color;
+        : TravelRadioPalette.screenInk;
     return Semantics(
       toggled: saved,
       child: IconButton(
