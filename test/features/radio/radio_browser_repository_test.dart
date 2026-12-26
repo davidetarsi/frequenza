@@ -1,8 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frequenza/features/radio/data/radio_browser_repository.dart';
+import 'package:frequenza/features/radio/domain/flight_failure.dart';
+import 'package:frequenza/features/radio/domain/radio_repository.dart';
 import 'package:frequenza/features/radio/domain/radio_station.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -235,6 +239,50 @@ void main() {
       expect(stations.skip(1).map((s) => s.point), everyElement(isNull));
       expect(stations.skip(1).map((s) => s.latitude), everyElement(isNull));
     });
+  });
+
+  group('a failed request says whether the catalog answered', () {
+    Future<http.Response> unreachable(http.Request request) =>
+        throw const SocketException('Failed host lookup');
+    Future<http.Response> untrusted(http.Request request) =>
+        throw const HandshakeException('Bad certificate');
+    Future<http.Response> silent(http.Request request) =>
+        Completer<http.Response>().future;
+    Future<http.Response> broken(http.Request request) async =>
+        http.Response('Error', 503);
+    Future<http.Response> page(http.Request request) async =>
+        http.Response('<html>', 200);
+
+    // | First mirror | Second mirror | Reason  |
+    final table = [
+      ('unreachable', unreachable, unreachable, FlightFailure.network),
+      ('a login page in the way', untrusted, untrusted, FlightFailure.network),
+      ('silent', silent, silent, FlightFailure.network),
+      ('an error', broken, broken, FlightFailure.catalog),
+      ('not JSON', page, page, FlightFailure.catalog),
+      ('error, then unreachable', broken, unreachable, FlightFailure.catalog),
+      ('unreachable, then error', unreachable, broken, FlightFailure.catalog),
+    ];
+    for (final (name, first, second, reason) in table) {
+      test('$name: ${reason.name}', () async {
+        final repository = RadioBrowserRepository(
+          client: MockClient(
+            (request) => request.url.host == 'm1.test'
+                ? first(request)
+                : second(request),
+          ),
+          mirrors: ['https://m1.test', 'https://m2.test'],
+          timeout: const Duration(milliseconds: 20),
+        );
+        addTearDown(repository.close);
+        await expectLater(
+          repository.getRandomStation(),
+          throwsA(
+            isA<CatalogException>().having((e) => e.reason, 'reason', reason),
+          ),
+        );
+      });
+    }
   });
 
   group('drawing a station', () {

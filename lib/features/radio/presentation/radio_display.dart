@@ -2,6 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../journey/domain/travel_leg.dart';
 import '../../../l10n/locale_keys.g.dart';
+import '../domain/flight_failure.dart';
 import '../domain/radio_session.dart';
 import '../domain/radio_station.dart';
 import '../domain/track_title.dart';
@@ -101,10 +102,12 @@ class RadioDisplay with _$RadioDisplay {
         playKeyDown: playback == OnAirPlayback.paused,
         saveEnabled: true,
       ),
-    Failed() => const RadioDisplay(
-      title: Translated(LocaleKeys.signalLost),
-      country: Translated(LocaleKeys.worldAwaits),
-      statusKey: LocaleKeys.stationError,
+    Failed(:final reason) => RadioDisplay(
+      title: const Translated(LocaleKeys.signalLost),
+      country: const Translated(LocaleKeys.worldAwaits),
+      statusKey: reason == FlightFailure.network
+          ? LocaleKeys.checkConnection
+          : LocaleKeys.stationError,
       knobKey: LocaleKeys.retry,
       phase: FlightPhase.signalLost,
     ),

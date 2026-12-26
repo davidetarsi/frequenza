@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frequenza/features/radio/domain/flight_failure.dart';
 import 'package:frequenza/features/radio/domain/journey.dart';
 import 'package:frequenza/features/radio/domain/radio_audio_service.dart';
 import 'package:frequenza/features/radio/domain/radio_session.dart';
@@ -54,7 +55,10 @@ void main() {
     });
 
     test('a flight restarts a flight', () {
-      final lost = next(flying, const AttemptFailed(retrying: true));
+      final lost = next(
+        flying,
+        const AttemptFailed(FlightFailure.stream, retrying: true),
+      );
       expect(
         next(lost, const FlightStarted(FlightKind.back)),
         const RadioSession.flying(Journey(), kind: FlightKind.back),
@@ -65,7 +69,7 @@ void main() {
   group('during a flight', () {
     test('a failed attempt that retries loses the signal', () {
       expect(
-        next(flying, const AttemptFailed(retrying: true)),
+        next(flying, const AttemptFailed(FlightFailure.stream, retrying: true)),
         const RadioSession.flying(
           Journey(),
           kind: FlightKind.forward,
@@ -74,15 +78,20 @@ void main() {
       );
     });
 
-    test('the last failed attempt fails the flight', () {
-      expect(
-        next(flying, const AttemptFailed(retrying: false)),
-        const RadioSession.failed(Journey()),
-      );
+    test('the last failed attempt fails the flight, for its reason', () {
+      for (final reason in FlightFailure.values) {
+        expect(
+          next(flying, AttemptFailed(reason, retrying: false)),
+          RadioSession.failed(const Journey(), reason: reason),
+        );
+      }
     });
 
     test('a retry flies again', () {
-      final lost = next(flying, const AttemptFailed(retrying: true));
+      final lost = next(
+        flying,
+        const AttemptFailed(FlightFailure.stream, retrying: true),
+      );
       expect(
         next(lost, const RetryStarted()),
         const RadioSession.flying(
@@ -195,13 +204,13 @@ void main() {
   });
 
   test('events on off or failed change nothing', () {
-    const failed = RadioSession.failed(Journey());
+    const failed = RadioSession.failed(Journey(), reason: FlightFailure.stream);
     for (final session in [off, failed]) {
       for (final RadioEvent event in [
         const PlaybackChanged(PlaybackStatus.playing),
         const TrackChanged('Song'),
         Landed(paris, paused: false),
-        const AttemptFailed(retrying: true),
+        const AttemptFailed(FlightFailure.stream, retrying: true),
         const RetryStarted(),
       ]) {
         expect(next(session, event), same(session));

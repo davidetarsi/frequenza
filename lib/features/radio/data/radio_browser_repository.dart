@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import '../../journey/domain/geo_point.dart';
 import '../domain/country_draw.dart';
+import '../domain/flight_failure.dart';
 import '../domain/radio_repository.dart';
 import '../domain/radio_station.dart';
 import '../domain/station_input.dart';
@@ -253,6 +254,7 @@ class RadioBrowserRepository implements RadioRepository {
     Map<String, String> queryParams,
   ) async {
     Object? lastError;
+    var answered = false;
     final totalMirrors = _mirrors.length;
 
     for (var attempt = 0; attempt < totalMirrors; attempt++) {
@@ -272,10 +274,15 @@ class RadioBrowserRepository implements RadioRepository {
       } catch (e) {
         if (_closed) rethrow;
         lastError = e;
+        // One server that answers is enough to know the network works.
+        answered |= e is _BadAnswer || e is FormatException;
       }
     }
 
-    throw lastError ?? Exception('All Radio Browser mirrors failed');
+    throw CatalogException(
+      answered ? FlightFailure.catalog : FlightFailure.network,
+      lastError ?? 'All Radio Browser mirrors failed',
+    );
   }
 
   Future<dynamic> _requestJson(Uri uri) async {
@@ -319,7 +326,7 @@ class RadioBrowserRepository implements RadioRepository {
         (response.contentLength != null &&
             response.contentLength! > maxResponseBytes)) {
       await response.stream.listen(null).cancel();
-      throw http.ClientException(
+      throw _BadAnswer(
         'Invalid or oversized Radio Browser response',
         request.url,
       );
@@ -327,7 +334,7 @@ class RadioBrowserRepository implements RadioRepository {
     final bytes = BytesBuilder();
     await for (final chunk in response.stream) {
       if (_closed || bytes.length + chunk.length > maxResponseBytes) {
-        throw http.ClientException(
+        throw _BadAnswer(
           'Radio Browser response exceeds its limit',
           request.url,
         );
@@ -336,4 +343,9 @@ class RadioBrowserRepository implements RadioRepository {
     }
     return jsonDecode(utf8.decode(bytes.takeBytes()));
   }
+}
+
+/// A server answered, but not with something the radio can use.
+class _BadAnswer extends http.ClientException {
+  _BadAnswer(super.message, super.uri);
 }

@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'flight_failure.dart';
 import 'radio_session.dart';
 import 'radio_station.dart';
 import 'track_title.dart';
@@ -7,7 +8,16 @@ import 'track_title.dart';
 part 'radio_bar_state.freezed.dart';
 
 /// What the second line of the bar says.
-enum BarNote { tuning, connecting, track, playing, paused, ready, noSignal }
+enum BarNote {
+  tuning,
+  connecting,
+  track,
+  playing,
+  paused,
+  ready,
+  noSignal,
+  noConnection,
+}
 
 /// The bar's main key.
 enum BarKey { pause, play, retry }
@@ -41,7 +51,8 @@ sealed class RadioBarState with _$RadioBarState {
   const factory RadioBarState.stopped(RadioStation station) = BarStopped;
 
   /// The flight failed or the station broke: the bar offers a new flight.
-  const factory RadioBarState.failed() = BarFailed;
+  const factory RadioBarState.failed({@Default(false) bool noConnection}) =
+      BarFailed;
 
   /// The station on air, the only one the heart can save.
   RadioStation? get station => switch (this) {
@@ -66,6 +77,7 @@ sealed class RadioBarState with _$RadioBarState {
     BarPlaying() => BarNote.playing,
     BarPaused() => BarNote.paused,
     BarStopped() => BarNote.ready,
+    BarFailed(noConnection: true) => BarNote.noConnection,
     BarFailed() => BarNote.noSignal,
   };
 
@@ -88,6 +100,7 @@ sealed class RadioBarState with _$RadioBarState {
 /// |---------------------|---------------|-------------|-------|-----|
 /// | Off                 | hidden        | —           | —     | —   |
 /// | Flying              | flying        | tuning      | play  | no  |
+/// | Failed(network)     | failed        | noConnection | retry | yes |
 /// | Failed              | failed        | noSignal    | retry | yes |
 /// | OnAir(broken)       | failed        | noSignal    | retry | yes |
 /// | OnAir(playing)      | playing       | track/playing | pause | yes |
@@ -97,7 +110,9 @@ sealed class RadioBarState with _$RadioBarState {
 RadioBarState radioBarOf(RadioSession session) => switch (session) {
   Off() => const RadioBarState.hidden(),
   Flying() => const RadioBarState.flying(),
-  Failed() => const RadioBarState.failed(),
+  Failed(:final reason) => RadioBarState.failed(
+    noConnection: reason == FlightFailure.network,
+  ),
   OnAir(playback: OnAirPlayback.broken) => const RadioBarState.failed(),
   OnAir(:final station, playback: OnAirPlayback.ended) => RadioBarState.stopped(
     station,

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frequenza/features/radio/domain/flight_failure.dart';
 import 'package:frequenza/features/radio/domain/journey.dart';
 import 'package:frequenza/features/radio/domain/radio_bar_state.dart';
 import 'package:frequenza/features/radio/domain/radio_session.dart';
@@ -20,7 +21,7 @@ void main() {
   final sessions = <RadioSession>[
     const RadioSession.off(Journey()),
     const RadioSession.flying(Journey(), kind: FlightKind.forward),
-    const RadioSession.failed(Journey()),
+    const RadioSession.failed(Journey(), reason: FlightFailure.stream),
     for (final playback in OnAirPlayback.values) onAir(playback, title: song),
   ];
 
@@ -29,6 +30,14 @@ void main() {
     (sessions[0], BarHidden, null, null, false, false),
     (sessions[1], BarFlying, BarNote.tuning, BarKey.play, false, false),
     (sessions[2], BarFailed, BarNote.noSignal, BarKey.retry, true, false),
+    (
+      const RadioSession.failed(Journey(), reason: FlightFailure.network),
+      BarFailed,
+      BarNote.noConnection,
+      BarKey.retry,
+      true,
+      false,
+    ),
     (
       onAir(OnAirPlayback.playing, title: song),
       BarPlaying,

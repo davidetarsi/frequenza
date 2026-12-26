@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frequenza/features/journey/domain/geo_point.dart';
 import 'package:frequenza/features/journey/domain/station_place.dart';
 import 'package:frequenza/features/radio/application/flight_timing.dart';
+import 'package:frequenza/features/radio/domain/flight_failure.dart';
 import 'package:frequenza/features/radio/domain/radio_audio_service.dart';
 import 'package:frequenza/features/radio/application/radio_controller.dart';
 import 'package:frequenza/features/radio/application/radio_providers.dart';
@@ -384,6 +385,62 @@ void main() {
       expect(repository.avoids.first, isNot(contains('station-1')));
       expect(repository.avoids[1], contains('station-1'));
       expect(repository.avoids[2], contains('station-1'));
+    });
+
+    group('a failed flight says why', () {
+      for (final reason in [FlightFailure.network, FlightFailure.catalog]) {
+        test('the catalog fails: ${reason.name}', () async {
+          repository.errorToThrow = CatalogException(reason, 'test');
+          await controller.tuneRandom();
+          expect(read(), isFailedFor(reason));
+        });
+      }
+
+      test('the catalog breaks in an unknown way: catalog', () async {
+        repository.errorToThrow = Exception('Unexpected');
+        await controller.tuneRandom();
+        expect(read(), isFailedFor(FlightFailure.catalog));
+      });
+
+      test('the catalog never answers: network', () async {
+        repository.pendingStation = Completer<RadioStation?>();
+        await controller.tuneRandom();
+        expect(read(), isFailedFor(FlightFailure.network));
+      });
+
+      test('no station found: noStation', () async {
+        await controller.tuneRandom();
+        expect(read(), isFailedFor(FlightFailure.noStation));
+      });
+
+      test('the station never plays: stream', () async {
+        audioService.autoPlay = false;
+        repository.stationToReturn = testStation;
+        await controller.tuneRandom();
+        expect(read(), isFailedFor(FlightFailure.stream));
+      });
+
+      test('the stream breaks: stream', () async {
+        audioService.autoPlay = false;
+        final flight = controller.tuneTo(testStation);
+        await wait(20);
+        audioService.emitStatus(PlaybackStatus.error);
+        await flight;
+        expect(read(), isFailedFor(FlightFailure.stream));
+      });
+
+      test('the last attempt decides', () async {
+        audioService.autoPlay = false;
+        repository.stationToReturn = testStation;
+        final flight = controller.tuneRandom();
+        await wait(20);
+        repository.errorToThrow = const CatalogException(
+          FlightFailure.network,
+          'test',
+        );
+        await flight;
+        expect(read(), isFailedFor(FlightFailure.network));
+      });
     });
 
     test('favorite does not retry', () async {

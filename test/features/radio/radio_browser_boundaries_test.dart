@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frequenza/features/radio/data/radio_browser_repository.dart';
+import 'package:frequenza/features/radio/domain/radio_repository.dart';
 import 'package:frequenza/features/radio/domain/station_input.dart';
 import 'package:frequenza/features/radio/domain/station_record.dart';
 import 'package:http/http.dart' as http;
@@ -69,7 +70,7 @@ void main() {
     addTearDown(repository.close);
     await expectLater(
       repository.getCandidates(),
-      throwsA(isA<http.ClientException>()),
+      throwsA(isA<CatalogException>()),
     );
   });
 
@@ -146,7 +147,10 @@ void main() {
       mirrors: ['http://insecure.test'],
     );
     addTearDown(repository.close);
-    await expectLater(repository.getCandidates(), throwsFormatException);
+    await expectLater(
+      repository.getCandidates(),
+      throwsA(isA<CatalogException>()),
+    );
     expect(calls, 0);
   });
 

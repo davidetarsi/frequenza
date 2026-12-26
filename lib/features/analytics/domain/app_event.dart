@@ -3,6 +3,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import '../../diary/domain/diary_flight.dart';
 import '../../diary/domain/diary_period.dart';
 import '../../diary/domain/diary_summary.dart';
+import '../../radio/domain/flight_failure.dart';
 import '../../radio/domain/journey.dart';
 import '../../radio/domain/radio_station.dart';
 import '../../songs/domain/song_search.dart';
@@ -41,7 +42,12 @@ class AppEvent with _$AppEvent {
   factory AppEvent.flightFailed({
     required FlightKind kind,
     required int attempts,
-  }) => AppEvent('flight_failed', {'kind': kind.name, 'attempts': attempts});
+    required FlightFailure reason,
+  }) => AppEvent('flight_failed', {
+    'kind': kind.name,
+    'attempts': attempts,
+    'reason': _snake(reason.name),
+  });
 
   factory AppEvent.playbackBroken(RadioStation station) =>
       AppEvent('playback_broken', _station(station));
