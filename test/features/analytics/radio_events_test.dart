@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frequenza/features/analytics/domain/app_event.dart';
 import 'package:frequenza/features/analytics/domain/radio_events.dart';
+import 'package:frequenza/features/radio/domain/flight_failure.dart';
 import 'package:frequenza/features/radio/domain/journey.dart';
 import 'package:frequenza/features/radio/domain/radio_session.dart';
 
@@ -66,10 +67,16 @@ void main() {
       [AppEvent.flightLanded(paris, kind: forward, attempts: 3)],
     ),
     (
-      'a failed flight counts the attempts',
+      'a failed flight counts the attempts and says why',
       flying(FlightKind.reconnect),
-      const RadioSession.failed(Journey()),
-      [AppEvent.flightFailed(kind: FlightKind.reconnect, attempts: 1)],
+      const RadioSession.failed(Journey(), reason: FlightFailure.stream),
+      [
+        AppEvent.flightFailed(
+          kind: FlightKind.reconnect,
+          attempts: 1,
+          reason: FlightFailure.stream,
+        ),
+      ],
     ),
     (
       'a station that breaks on air',

@@ -1,4 +1,17 @@
+import 'flight_failure.dart';
 import 'radio_station.dart';
+
+/// The catalog could not be read: [FlightFailure.network] when no server
+/// answered, [FlightFailure.catalog] when one answered badly.
+class CatalogException implements Exception {
+  const CatalogException(this.reason, this.cause);
+
+  final FlightFailure reason;
+  final Object cause;
+
+  @override
+  String toString() => 'CatalogException(${reason.name}): $cause';
+}
 
 abstract interface class RadioRepository {
   /// Fetches candidates for a given country code (or random if null).

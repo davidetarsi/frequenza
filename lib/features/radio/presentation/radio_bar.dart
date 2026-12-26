@@ -54,6 +54,7 @@ class RadioBar extends ConsumerWidget {
       BarNote.paused => t(LocaleKeys.paused),
       BarNote.ready => t(LocaleKeys.ready),
       BarNote.noSignal => t(LocaleKeys.barFlightFailed),
+      BarNote.noConnection => t(LocaleKeys.checkConnection),
       null => '',
     };
     final keys = <Widget>[

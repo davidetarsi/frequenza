@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'flight_failure.dart';
 import 'journey.dart';
 import 'radio_audio_service.dart';
 import 'radio_station.dart';
@@ -29,8 +30,11 @@ sealed class RadioSession with _$RadioSession {
     String? trackTitle,
   }) = OnAir;
 
-  /// Every attempt of the last flight failed.
-  const factory RadioSession.failed(Journey journey) = Failed;
+  /// Every attempt of the last flight failed, the last one for [reason].
+  const factory RadioSession.failed(
+    Journey journey, {
+    required FlightFailure reason,
+  }) = Failed;
 }
 
 /// What happened to the radio.
@@ -40,8 +44,10 @@ sealed class RadioEvent with _$RadioEvent {
     FlightKind kind, {
     RadioStation? target,
   }) = FlightStarted;
-  const factory RadioEvent.attemptFailed({required bool retrying}) =
-      AttemptFailed;
+  const factory RadioEvent.attemptFailed(
+    FlightFailure reason, {
+    required bool retrying,
+  }) = AttemptFailed;
   const factory RadioEvent.retryStarted() = RetryStarted;
 
   /// Includes a pause/title received during flight before landing.
@@ -63,7 +69,7 @@ sealed class RadioEvent with _$RadioEvent {
 /// | any      | FlightStarted(kind, target)  | Flying; a forward flight leaves the       |
 /// |          |                              | station on air behind                     |
 /// | Flying   | AttemptFailed(retrying)      | Flying, signal lost                       |
-/// | Flying   | AttemptFailed(not retrying)  | Failed                                    |
+/// | Flying   | AttemptFailed(not retrying)  | Failed, for that reason                   |
 /// | Flying   | RetryStarted                 | Flying, next attempt                      |
 /// | Flying   | Landed(station, paused,      | OnAir, playing or paused, with the title  |
 /// |          |   trackTitle)                | heard during the flight                   |
@@ -81,8 +87,8 @@ RadioSession next(RadioSession session, RadioEvent event) =>
       (final Flying flight, AttemptFailed(retrying: true)) => flight.copyWith(
         signalLost: true,
       ),
-      (Flying(:final journey), AttemptFailed(retrying: false)) =>
-        RadioSession.failed(journey),
+      (Flying(:final journey), AttemptFailed(:final reason, retrying: false)) =>
+        RadioSession.failed(journey, reason: reason),
       (final Flying flight, RetryStarted()) => flight.copyWith(
         attempt: flight.attempt + 1,
         signalLost: false,

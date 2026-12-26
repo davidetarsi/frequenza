@@ -28,6 +28,7 @@ abstract class LocaleKeys {
   static const searching = 'searching';
   static const connecting = 'connecting';
   static const stationError = 'stationError';
+  static const checkConnection = 'checkConnection';
   static const whereTo = 'whereTo';
   static const worldAwaits = 'worldAwaits';
   static const unknownCountry = 'unknownCountry';

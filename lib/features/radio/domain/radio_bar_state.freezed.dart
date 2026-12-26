@@ -29,7 +29,7 @@ mixin _$RadioBarState {
     playing,
     required TResult Function(RadioStation station, TrackTitle? track) paused,
     required TResult Function(RadioStation station) stopped,
-    required TResult Function() failed,
+    required TResult Function(bool noConnection) failed,
   }) => throw _privateConstructorUsedError;
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
@@ -39,7 +39,7 @@ mixin _$RadioBarState {
     playing,
     TResult? Function(RadioStation station, TrackTitle? track)? paused,
     TResult? Function(RadioStation station)? stopped,
-    TResult? Function()? failed,
+    TResult? Function(bool noConnection)? failed,
   }) => throw _privateConstructorUsedError;
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
@@ -49,7 +49,7 @@ mixin _$RadioBarState {
     playing,
     TResult Function(RadioStation station, TrackTitle? track)? paused,
     TResult Function(RadioStation station)? stopped,
-    TResult Function()? failed,
+    TResult Function(bool noConnection)? failed,
     required TResult orElse(),
   }) => throw _privateConstructorUsedError;
   @optionalTypeArgs
@@ -157,7 +157,7 @@ class _$BarHiddenImpl extends BarHidden {
     playing,
     required TResult Function(RadioStation station, TrackTitle? track) paused,
     required TResult Function(RadioStation station) stopped,
-    required TResult Function() failed,
+    required TResult Function(bool noConnection) failed,
   }) {
     return hidden();
   }
@@ -171,7 +171,7 @@ class _$BarHiddenImpl extends BarHidden {
     playing,
     TResult? Function(RadioStation station, TrackTitle? track)? paused,
     TResult? Function(RadioStation station)? stopped,
-    TResult? Function()? failed,
+    TResult? Function(bool noConnection)? failed,
   }) {
     return hidden?.call();
   }
@@ -185,7 +185,7 @@ class _$BarHiddenImpl extends BarHidden {
     playing,
     TResult Function(RadioStation station, TrackTitle? track)? paused,
     TResult Function(RadioStation station)? stopped,
-    TResult Function()? failed,
+    TResult Function(bool noConnection)? failed,
     required TResult orElse(),
   }) {
     if (hidden != null) {
@@ -296,7 +296,7 @@ class _$BarFlyingImpl extends BarFlying {
     playing,
     required TResult Function(RadioStation station, TrackTitle? track) paused,
     required TResult Function(RadioStation station) stopped,
-    required TResult Function() failed,
+    required TResult Function(bool noConnection) failed,
   }) {
     return flying();
   }
@@ -310,7 +310,7 @@ class _$BarFlyingImpl extends BarFlying {
     playing,
     TResult? Function(RadioStation station, TrackTitle? track)? paused,
     TResult? Function(RadioStation station)? stopped,
-    TResult? Function()? failed,
+    TResult? Function(bool noConnection)? failed,
   }) {
     return flying?.call();
   }
@@ -324,7 +324,7 @@ class _$BarFlyingImpl extends BarFlying {
     playing,
     TResult Function(RadioStation station, TrackTitle? track)? paused,
     TResult Function(RadioStation station)? stopped,
-    TResult Function()? failed,
+    TResult Function(bool noConnection)? failed,
     required TResult orElse(),
   }) {
     if (flying != null) {
@@ -510,7 +510,7 @@ class _$BarPlayingImpl extends BarPlaying {
     playing,
     required TResult Function(RadioStation station, TrackTitle? track) paused,
     required TResult Function(RadioStation station) stopped,
-    required TResult Function() failed,
+    required TResult Function(bool noConnection) failed,
   }) {
     return playing(station, track, connecting);
   }
@@ -524,7 +524,7 @@ class _$BarPlayingImpl extends BarPlaying {
     playing,
     TResult? Function(RadioStation station, TrackTitle? track)? paused,
     TResult? Function(RadioStation station)? stopped,
-    TResult? Function()? failed,
+    TResult? Function(bool noConnection)? failed,
   }) {
     return playing?.call(station, track, connecting);
   }
@@ -538,7 +538,7 @@ class _$BarPlayingImpl extends BarPlaying {
     playing,
     TResult Function(RadioStation station, TrackTitle? track)? paused,
     TResult Function(RadioStation station)? stopped,
-    TResult Function()? failed,
+    TResult Function(bool noConnection)? failed,
     required TResult orElse(),
   }) {
     if (playing != null) {
@@ -724,7 +724,7 @@ class _$BarPausedImpl extends BarPaused {
     playing,
     required TResult Function(RadioStation station, TrackTitle? track) paused,
     required TResult Function(RadioStation station) stopped,
-    required TResult Function() failed,
+    required TResult Function(bool noConnection) failed,
   }) {
     return paused(station, track);
   }
@@ -738,7 +738,7 @@ class _$BarPausedImpl extends BarPaused {
     playing,
     TResult? Function(RadioStation station, TrackTitle? track)? paused,
     TResult? Function(RadioStation station)? stopped,
-    TResult? Function()? failed,
+    TResult? Function(bool noConnection)? failed,
   }) {
     return paused?.call(station, track);
   }
@@ -752,7 +752,7 @@ class _$BarPausedImpl extends BarPaused {
     playing,
     TResult Function(RadioStation station, TrackTitle? track)? paused,
     TResult Function(RadioStation station)? stopped,
-    TResult Function()? failed,
+    TResult Function(bool noConnection)? failed,
     required TResult orElse(),
   }) {
     if (paused != null) {
@@ -914,7 +914,7 @@ class _$BarStoppedImpl extends BarStopped {
     playing,
     required TResult Function(RadioStation station, TrackTitle? track) paused,
     required TResult Function(RadioStation station) stopped,
-    required TResult Function() failed,
+    required TResult Function(bool noConnection) failed,
   }) {
     return stopped(station);
   }
@@ -928,7 +928,7 @@ class _$BarStoppedImpl extends BarStopped {
     playing,
     TResult? Function(RadioStation station, TrackTitle? track)? paused,
     TResult? Function(RadioStation station)? stopped,
-    TResult? Function()? failed,
+    TResult? Function(bool noConnection)? failed,
   }) {
     return stopped?.call(station);
   }
@@ -942,7 +942,7 @@ class _$BarStoppedImpl extends BarStopped {
     playing,
     TResult Function(RadioStation station, TrackTitle? track)? paused,
     TResult Function(RadioStation station)? stopped,
-    TResult Function()? failed,
+    TResult Function(bool noConnection)? failed,
     required TResult orElse(),
   }) {
     if (stopped != null) {
@@ -1014,6 +1014,8 @@ abstract class _$$BarFailedImplCopyWith<$Res> {
     _$BarFailedImpl value,
     $Res Function(_$BarFailedImpl) then,
   ) = __$$BarFailedImplCopyWithImpl<$Res>;
+  @useResult
+  $Res call({bool noConnection});
 }
 
 /// @nodoc
@@ -1027,26 +1029,53 @@ class __$$BarFailedImplCopyWithImpl<$Res>
 
   /// Create a copy of RadioBarState
   /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({Object? noConnection = null}) {
+    return _then(
+      _$BarFailedImpl(
+        noConnection: null == noConnection
+            ? _value.noConnection
+            : noConnection // ignore: cast_nullable_to_non_nullable
+                  as bool,
+      ),
+    );
+  }
 }
 
 /// @nodoc
 
 class _$BarFailedImpl extends BarFailed {
-  const _$BarFailedImpl() : super._();
+  const _$BarFailedImpl({this.noConnection = false}) : super._();
+
+  @override
+  @JsonKey()
+  final bool noConnection;
 
   @override
   String toString() {
-    return 'RadioBarState.failed()';
+    return 'RadioBarState.failed(noConnection: $noConnection)';
   }
 
   @override
   bool operator ==(Object other) {
     return identical(this, other) ||
-        (other.runtimeType == runtimeType && other is _$BarFailedImpl);
+        (other.runtimeType == runtimeType &&
+            other is _$BarFailedImpl &&
+            (identical(other.noConnection, noConnection) ||
+                other.noConnection == noConnection));
   }
 
   @override
-  int get hashCode => runtimeType.hashCode;
+  int get hashCode => Object.hash(runtimeType, noConnection);
+
+  /// Create a copy of RadioBarState
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$BarFailedImplCopyWith<_$BarFailedImpl> get copyWith =>
+      __$$BarFailedImplCopyWithImpl<_$BarFailedImpl>(this, _$identity);
 
   @override
   @optionalTypeArgs
@@ -1061,9 +1090,9 @@ class _$BarFailedImpl extends BarFailed {
     playing,
     required TResult Function(RadioStation station, TrackTitle? track) paused,
     required TResult Function(RadioStation station) stopped,
-    required TResult Function() failed,
+    required TResult Function(bool noConnection) failed,
   }) {
-    return failed();
+    return failed(noConnection);
   }
 
   @override
@@ -1075,9 +1104,9 @@ class _$BarFailedImpl extends BarFailed {
     playing,
     TResult? Function(RadioStation station, TrackTitle? track)? paused,
     TResult? Function(RadioStation station)? stopped,
-    TResult? Function()? failed,
+    TResult? Function(bool noConnection)? failed,
   }) {
-    return failed?.call();
+    return failed?.call(noConnection);
   }
 
   @override
@@ -1089,11 +1118,11 @@ class _$BarFailedImpl extends BarFailed {
     playing,
     TResult Function(RadioStation station, TrackTitle? track)? paused,
     TResult Function(RadioStation station)? stopped,
-    TResult Function()? failed,
+    TResult Function(bool noConnection)? failed,
     required TResult orElse(),
   }) {
     if (failed != null) {
-      return failed();
+      return failed(noConnection);
     }
     return orElse();
   }
@@ -1143,6 +1172,14 @@ class _$BarFailedImpl extends BarFailed {
 }
 
 abstract class BarFailed extends RadioBarState {
-  const factory BarFailed() = _$BarFailedImpl;
+  const factory BarFailed({final bool noConnection}) = _$BarFailedImpl;
   const BarFailed._() : super._();
+
+  bool get noConnection;
+
+  /// Create a copy of RadioBarState
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  _$$BarFailedImplCopyWith<_$BarFailedImpl> get copyWith =>
+      throw _privateConstructorUsedError;
 }

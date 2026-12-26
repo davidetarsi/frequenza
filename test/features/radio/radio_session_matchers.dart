@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frequenza/features/journey/domain/station_place.dart';
 import 'package:frequenza/features/journey/domain/travel_leg.dart';
+import 'package:frequenza/features/radio/domain/flight_failure.dart';
 import 'package:frequenza/features/radio/domain/radio_session.dart';
 import 'package:frequenza/features/radio/domain/radio_station.dart';
 
@@ -21,6 +22,9 @@ extension SessionReads on RadioSession {
 
 final isOff = isA<Off>();
 final isFailed = isA<Failed>();
+
+Matcher isFailedFor(FlightFailure reason) =>
+    isA<Failed>().having((f) => f.reason, 'reason', reason);
 
 Matcher isFlying({bool? signalLost}) => signalLost == null
     ? isA<Flying>()

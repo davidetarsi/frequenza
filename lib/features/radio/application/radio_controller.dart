@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../domain/flight_failure.dart';
 import '../domain/journey.dart';
 import '../domain/radio_audio_service.dart';
+import '../domain/radio_repository.dart';
 import '../domain/radio_session.dart';
 import '../domain/radio_station.dart';
 import 'flight_timing.dart';
@@ -170,12 +172,7 @@ class RadioController extends _$RadioController {
 
     for (var attempt = 0; current(); attempt++) {
       if (attempt > 0) _apply(const RetryStarted());
-      RadioStation? station;
-      try {
-        station = await _attempt(pick, timing, current);
-      } catch (_) {
-        station = null;
-      }
+      final (station, reason) = await _attempt(pick, timing, current);
       if (!current()) return;
       if (station != null) return _land(station, current);
 
@@ -184,25 +181,38 @@ class RadioController extends _$RadioController {
       final retrying = attempt < retries;
       if (!retrying) {
         await _audioService.stopTuningSound();
-        if (current()) _apply(const AttemptFailed(retrying: false));
+        if (current()) _apply(AttemptFailed(reason, retrying: false));
         return;
       }
-      _apply(const AttemptFailed(retrying: true));
+      _apply(AttemptFailed(reason, retrying: true));
       await Future<void>.delayed(timing.signalLostPause);
     }
   }
 
-  Future<RadioStation> _attempt(
+  /// The station once it plays, or null and what went wrong.
+  Future<(RadioStation?, FlightFailure)> _attempt(
     Future<RadioStation?> Function() pick,
     FlightTiming timing,
     bool Function() current,
   ) async {
     var expired = false;
+    // What to blame if the attempt ends now: a timeout stops it at any step.
+    var reason = FlightFailure.network;
     bool alive() => current() && !expired;
     Future<RadioStation> connect() async {
-      final station = await pick();
-      if (station == null) throw StateError('No station found');
+      final RadioStation? station;
+      try {
+        station = await pick();
+      } catch (e) {
+        reason = e is CatalogException ? e.reason : FlightFailure.catalog;
+        rethrow;
+      }
+      if (station == null) {
+        reason = FlightFailure.noStation;
+        throw StateError('No station found');
+      }
       if (!alive()) throw StateError('Flight cancelled');
+      reason = FlightFailure.stream;
       await _audioService.playStation(station);
       if (!alive()) throw StateError('Flight cancelled');
       await _untilPlaying();
@@ -214,7 +224,9 @@ class RadioController extends _$RadioController {
         connect().timeout(timing.attemptTimeout),
         Future<void>.delayed(timing.minimum),
       ).wait;
-      return station;
+      return (station, reason);
+    } catch (_) {
+      return (null, reason);
     } finally {
       expired = true;
     }

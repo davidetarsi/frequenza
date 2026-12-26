@@ -35,7 +35,7 @@ mixin _$RadioSession {
       String? trackTitle,
     )
     onAir,
-    required TResult Function(Journey journey) failed,
+    required TResult Function(Journey journey, FlightFailure reason) failed,
   }) => throw _privateConstructorUsedError;
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
@@ -54,7 +54,7 @@ mixin _$RadioSession {
       String? trackTitle,
     )?
     onAir,
-    TResult? Function(Journey journey)? failed,
+    TResult? Function(Journey journey, FlightFailure reason)? failed,
   }) => throw _privateConstructorUsedError;
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
@@ -73,7 +73,7 @@ mixin _$RadioSession {
       String? trackTitle,
     )?
     onAir,
-    TResult Function(Journey journey)? failed,
+    TResult Function(Journey journey, FlightFailure reason)? failed,
     required TResult orElse(),
   }) => throw _privateConstructorUsedError;
   @optionalTypeArgs
@@ -240,7 +240,7 @@ class _$OffImpl implements Off {
       String? trackTitle,
     )
     onAir,
-    required TResult Function(Journey journey) failed,
+    required TResult Function(Journey journey, FlightFailure reason) failed,
   }) {
     return off(journey);
   }
@@ -263,7 +263,7 @@ class _$OffImpl implements Off {
       String? trackTitle,
     )?
     onAir,
-    TResult? Function(Journey journey)? failed,
+    TResult? Function(Journey journey, FlightFailure reason)? failed,
   }) {
     return off?.call(journey);
   }
@@ -286,7 +286,7 @@ class _$OffImpl implements Off {
       String? trackTitle,
     )?
     onAir,
-    TResult Function(Journey journey)? failed,
+    TResult Function(Journey journey, FlightFailure reason)? failed,
     required TResult orElse(),
   }) {
     if (off != null) {
@@ -472,7 +472,7 @@ class _$FlyingImpl implements Flying {
       String? trackTitle,
     )
     onAir,
-    required TResult Function(Journey journey) failed,
+    required TResult Function(Journey journey, FlightFailure reason) failed,
   }) {
     return flying(journey, kind, attempt, signalLost);
   }
@@ -495,7 +495,7 @@ class _$FlyingImpl implements Flying {
       String? trackTitle,
     )?
     onAir,
-    TResult? Function(Journey journey)? failed,
+    TResult? Function(Journey journey, FlightFailure reason)? failed,
   }) {
     return flying?.call(journey, kind, attempt, signalLost);
   }
@@ -518,7 +518,7 @@ class _$FlyingImpl implements Flying {
       String? trackTitle,
     )?
     onAir,
-    TResult Function(Journey journey)? failed,
+    TResult Function(Journey journey, FlightFailure reason)? failed,
     required TResult orElse(),
   }) {
     if (flying != null) {
@@ -727,7 +727,7 @@ class _$OnAirImpl implements OnAir {
       String? trackTitle,
     )
     onAir,
-    required TResult Function(Journey journey) failed,
+    required TResult Function(Journey journey, FlightFailure reason) failed,
   }) {
     return onAir(journey, station, playback, trackTitle);
   }
@@ -750,7 +750,7 @@ class _$OnAirImpl implements OnAir {
       String? trackTitle,
     )?
     onAir,
-    TResult? Function(Journey journey)? failed,
+    TResult? Function(Journey journey, FlightFailure reason)? failed,
   }) {
     return onAir?.call(journey, station, playback, trackTitle);
   }
@@ -773,7 +773,7 @@ class _$OnAirImpl implements OnAir {
       String? trackTitle,
     )?
     onAir,
-    TResult Function(Journey journey)? failed,
+    TResult Function(Journey journey, FlightFailure reason)? failed,
     required TResult orElse(),
   }) {
     if (onAir != null) {
@@ -851,7 +851,7 @@ abstract class _$$FailedImplCopyWith<$Res>
   ) = __$$FailedImplCopyWithImpl<$Res>;
   @override
   @useResult
-  $Res call({Journey journey});
+  $Res call({Journey journey, FlightFailure reason});
 
   @override
   $JourneyCopyWith<$Res> get journey;
@@ -870,13 +870,17 @@ class __$$FailedImplCopyWithImpl<$Res>
   /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
-  $Res call({Object? journey = null}) {
+  $Res call({Object? journey = null, Object? reason = null}) {
     return _then(
       _$FailedImpl(
         null == journey
             ? _value.journey
             : journey // ignore: cast_nullable_to_non_nullable
                   as Journey,
+        reason: null == reason
+            ? _value.reason
+            : reason // ignore: cast_nullable_to_non_nullable
+                  as FlightFailure,
       ),
     );
   }
@@ -885,14 +889,16 @@ class __$$FailedImplCopyWithImpl<$Res>
 /// @nodoc
 
 class _$FailedImpl implements Failed {
-  const _$FailedImpl(this.journey);
+  const _$FailedImpl(this.journey, {required this.reason});
 
   @override
   final Journey journey;
+  @override
+  final FlightFailure reason;
 
   @override
   String toString() {
-    return 'RadioSession.failed(journey: $journey)';
+    return 'RadioSession.failed(journey: $journey, reason: $reason)';
   }
 
   @override
@@ -900,11 +906,12 @@ class _$FailedImpl implements Failed {
     return identical(this, other) ||
         (other.runtimeType == runtimeType &&
             other is _$FailedImpl &&
-            (identical(other.journey, journey) || other.journey == journey));
+            (identical(other.journey, journey) || other.journey == journey) &&
+            (identical(other.reason, reason) || other.reason == reason));
   }
 
   @override
-  int get hashCode => Object.hash(runtimeType, journey);
+  int get hashCode => Object.hash(runtimeType, journey, reason);
 
   /// Create a copy of RadioSession
   /// with the given fields replaced by the non-null parameter values.
@@ -932,9 +939,9 @@ class _$FailedImpl implements Failed {
       String? trackTitle,
     )
     onAir,
-    required TResult Function(Journey journey) failed,
+    required TResult Function(Journey journey, FlightFailure reason) failed,
   }) {
-    return failed(journey);
+    return failed(journey, reason);
   }
 
   @override
@@ -955,9 +962,9 @@ class _$FailedImpl implements Failed {
       String? trackTitle,
     )?
     onAir,
-    TResult? Function(Journey journey)? failed,
+    TResult? Function(Journey journey, FlightFailure reason)? failed,
   }) {
-    return failed?.call(journey);
+    return failed?.call(journey, reason);
   }
 
   @override
@@ -978,11 +985,11 @@ class _$FailedImpl implements Failed {
       String? trackTitle,
     )?
     onAir,
-    TResult Function(Journey journey)? failed,
+    TResult Function(Journey journey, FlightFailure reason)? failed,
     required TResult orElse(),
   }) {
     if (failed != null) {
-      return failed(journey);
+      return failed(journey, reason);
     }
     return orElse();
   }
@@ -1026,10 +1033,14 @@ class _$FailedImpl implements Failed {
 }
 
 abstract class Failed implements RadioSession {
-  const factory Failed(final Journey journey) = _$FailedImpl;
+  const factory Failed(
+    final Journey journey, {
+    required final FlightFailure reason,
+  }) = _$FailedImpl;
 
   @override
   Journey get journey;
+  FlightFailure get reason;
 
   /// Create a copy of RadioSession
   /// with the given fields replaced by the non-null parameter values.
@@ -1045,7 +1056,8 @@ mixin _$RadioEvent {
   TResult when<TResult extends Object?>({
     required TResult Function(FlightKind kind, RadioStation? target)
     flightStarted,
-    required TResult Function(bool retrying) attemptFailed,
+    required TResult Function(FlightFailure reason, bool retrying)
+    attemptFailed,
     required TResult Function() retryStarted,
     required TResult Function(
       RadioStation station,
@@ -1060,7 +1072,7 @@ mixin _$RadioEvent {
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
     TResult? Function(FlightKind kind, RadioStation? target)? flightStarted,
-    TResult? Function(bool retrying)? attemptFailed,
+    TResult? Function(FlightFailure reason, bool retrying)? attemptFailed,
     TResult? Function()? retryStarted,
     TResult? Function(RadioStation station, bool paused, String? trackTitle)?
     landed,
@@ -1071,7 +1083,7 @@ mixin _$RadioEvent {
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
     TResult Function(FlightKind kind, RadioStation? target)? flightStarted,
-    TResult Function(bool retrying)? attemptFailed,
+    TResult Function(FlightFailure reason, bool retrying)? attemptFailed,
     TResult Function()? retryStarted,
     TResult Function(RadioStation station, bool paused, String? trackTitle)?
     landed,
@@ -1230,7 +1242,8 @@ class _$FlightStartedImpl implements FlightStarted {
   TResult when<TResult extends Object?>({
     required TResult Function(FlightKind kind, RadioStation? target)
     flightStarted,
-    required TResult Function(bool retrying) attemptFailed,
+    required TResult Function(FlightFailure reason, bool retrying)
+    attemptFailed,
     required TResult Function() retryStarted,
     required TResult Function(
       RadioStation station,
@@ -1249,7 +1262,7 @@ class _$FlightStartedImpl implements FlightStarted {
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
     TResult? Function(FlightKind kind, RadioStation? target)? flightStarted,
-    TResult? Function(bool retrying)? attemptFailed,
+    TResult? Function(FlightFailure reason, bool retrying)? attemptFailed,
     TResult? Function()? retryStarted,
     TResult? Function(RadioStation station, bool paused, String? trackTitle)?
     landed,
@@ -1264,7 +1277,7 @@ class _$FlightStartedImpl implements FlightStarted {
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
     TResult Function(FlightKind kind, RadioStation? target)? flightStarted,
-    TResult Function(bool retrying)? attemptFailed,
+    TResult Function(FlightFailure reason, bool retrying)? attemptFailed,
     TResult Function()? retryStarted,
     TResult Function(RadioStation station, bool paused, String? trackTitle)?
     landed,
@@ -1349,7 +1362,7 @@ abstract class _$$AttemptFailedImplCopyWith<$Res> {
     $Res Function(_$AttemptFailedImpl) then,
   ) = __$$AttemptFailedImplCopyWithImpl<$Res>;
   @useResult
-  $Res call({bool retrying});
+  $Res call({FlightFailure reason, bool retrying});
 }
 
 /// @nodoc
@@ -1365,9 +1378,13 @@ class __$$AttemptFailedImplCopyWithImpl<$Res>
   /// with the given fields replaced by the non-null parameter values.
   @pragma('vm:prefer-inline')
   @override
-  $Res call({Object? retrying = null}) {
+  $Res call({Object? reason = null, Object? retrying = null}) {
     return _then(
       _$AttemptFailedImpl(
+        null == reason
+            ? _value.reason
+            : reason // ignore: cast_nullable_to_non_nullable
+                  as FlightFailure,
         retrying: null == retrying
             ? _value.retrying
             : retrying // ignore: cast_nullable_to_non_nullable
@@ -1380,14 +1397,16 @@ class __$$AttemptFailedImplCopyWithImpl<$Res>
 /// @nodoc
 
 class _$AttemptFailedImpl implements AttemptFailed {
-  const _$AttemptFailedImpl({required this.retrying});
+  const _$AttemptFailedImpl(this.reason, {required this.retrying});
 
+  @override
+  final FlightFailure reason;
   @override
   final bool retrying;
 
   @override
   String toString() {
-    return 'RadioEvent.attemptFailed(retrying: $retrying)';
+    return 'RadioEvent.attemptFailed(reason: $reason, retrying: $retrying)';
   }
 
   @override
@@ -1395,12 +1414,13 @@ class _$AttemptFailedImpl implements AttemptFailed {
     return identical(this, other) ||
         (other.runtimeType == runtimeType &&
             other is _$AttemptFailedImpl &&
+            (identical(other.reason, reason) || other.reason == reason) &&
             (identical(other.retrying, retrying) ||
                 other.retrying == retrying));
   }
 
   @override
-  int get hashCode => Object.hash(runtimeType, retrying);
+  int get hashCode => Object.hash(runtimeType, reason, retrying);
 
   /// Create a copy of RadioEvent
   /// with the given fields replaced by the non-null parameter values.
@@ -1415,7 +1435,8 @@ class _$AttemptFailedImpl implements AttemptFailed {
   TResult when<TResult extends Object?>({
     required TResult Function(FlightKind kind, RadioStation? target)
     flightStarted,
-    required TResult Function(bool retrying) attemptFailed,
+    required TResult Function(FlightFailure reason, bool retrying)
+    attemptFailed,
     required TResult Function() retryStarted,
     required TResult Function(
       RadioStation station,
@@ -1427,14 +1448,14 @@ class _$AttemptFailedImpl implements AttemptFailed {
     required TResult Function(String? title) trackChanged,
     required TResult Function() switchedOff,
   }) {
-    return attemptFailed(retrying);
+    return attemptFailed(reason, retrying);
   }
 
   @override
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
     TResult? Function(FlightKind kind, RadioStation? target)? flightStarted,
-    TResult? Function(bool retrying)? attemptFailed,
+    TResult? Function(FlightFailure reason, bool retrying)? attemptFailed,
     TResult? Function()? retryStarted,
     TResult? Function(RadioStation station, bool paused, String? trackTitle)?
     landed,
@@ -1442,14 +1463,14 @@ class _$AttemptFailedImpl implements AttemptFailed {
     TResult? Function(String? title)? trackChanged,
     TResult? Function()? switchedOff,
   }) {
-    return attemptFailed?.call(retrying);
+    return attemptFailed?.call(reason, retrying);
   }
 
   @override
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
     TResult Function(FlightKind kind, RadioStation? target)? flightStarted,
-    TResult Function(bool retrying)? attemptFailed,
+    TResult Function(FlightFailure reason, bool retrying)? attemptFailed,
     TResult Function()? retryStarted,
     TResult Function(RadioStation station, bool paused, String? trackTitle)?
     landed,
@@ -1459,7 +1480,7 @@ class _$AttemptFailedImpl implements AttemptFailed {
     required TResult orElse(),
   }) {
     if (attemptFailed != null) {
-      return attemptFailed(retrying);
+      return attemptFailed(reason, retrying);
     }
     return orElse();
   }
@@ -1512,9 +1533,12 @@ class _$AttemptFailedImpl implements AttemptFailed {
 }
 
 abstract class AttemptFailed implements RadioEvent {
-  const factory AttemptFailed({required final bool retrying}) =
-      _$AttemptFailedImpl;
+  const factory AttemptFailed(
+    final FlightFailure reason, {
+    required final bool retrying,
+  }) = _$AttemptFailedImpl;
 
+  FlightFailure get reason;
   bool get retrying;
 
   /// Create a copy of RadioEvent
@@ -1569,7 +1593,8 @@ class _$RetryStartedImpl implements RetryStarted {
   TResult when<TResult extends Object?>({
     required TResult Function(FlightKind kind, RadioStation? target)
     flightStarted,
-    required TResult Function(bool retrying) attemptFailed,
+    required TResult Function(FlightFailure reason, bool retrying)
+    attemptFailed,
     required TResult Function() retryStarted,
     required TResult Function(
       RadioStation station,
@@ -1588,7 +1613,7 @@ class _$RetryStartedImpl implements RetryStarted {
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
     TResult? Function(FlightKind kind, RadioStation? target)? flightStarted,
-    TResult? Function(bool retrying)? attemptFailed,
+    TResult? Function(FlightFailure reason, bool retrying)? attemptFailed,
     TResult? Function()? retryStarted,
     TResult? Function(RadioStation station, bool paused, String? trackTitle)?
     landed,
@@ -1603,7 +1628,7 @@ class _$RetryStartedImpl implements RetryStarted {
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
     TResult Function(FlightKind kind, RadioStation? target)? flightStarted,
-    TResult Function(bool retrying)? attemptFailed,
+    TResult Function(FlightFailure reason, bool retrying)? attemptFailed,
     TResult Function()? retryStarted,
     TResult Function(RadioStation station, bool paused, String? trackTitle)?
     landed,
@@ -1772,7 +1797,8 @@ class _$LandedImpl implements Landed {
   TResult when<TResult extends Object?>({
     required TResult Function(FlightKind kind, RadioStation? target)
     flightStarted,
-    required TResult Function(bool retrying) attemptFailed,
+    required TResult Function(FlightFailure reason, bool retrying)
+    attemptFailed,
     required TResult Function() retryStarted,
     required TResult Function(
       RadioStation station,
@@ -1791,7 +1817,7 @@ class _$LandedImpl implements Landed {
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
     TResult? Function(FlightKind kind, RadioStation? target)? flightStarted,
-    TResult? Function(bool retrying)? attemptFailed,
+    TResult? Function(FlightFailure reason, bool retrying)? attemptFailed,
     TResult? Function()? retryStarted,
     TResult? Function(RadioStation station, bool paused, String? trackTitle)?
     landed,
@@ -1806,7 +1832,7 @@ class _$LandedImpl implements Landed {
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
     TResult Function(FlightKind kind, RadioStation? target)? flightStarted,
-    TResult Function(bool retrying)? attemptFailed,
+    TResult Function(FlightFailure reason, bool retrying)? attemptFailed,
     TResult Function()? retryStarted,
     TResult Function(RadioStation station, bool paused, String? trackTitle)?
     landed,
@@ -1961,7 +1987,8 @@ class _$PlaybackChangedImpl implements PlaybackChanged {
   TResult when<TResult extends Object?>({
     required TResult Function(FlightKind kind, RadioStation? target)
     flightStarted,
-    required TResult Function(bool retrying) attemptFailed,
+    required TResult Function(FlightFailure reason, bool retrying)
+    attemptFailed,
     required TResult Function() retryStarted,
     required TResult Function(
       RadioStation station,
@@ -1980,7 +2007,7 @@ class _$PlaybackChangedImpl implements PlaybackChanged {
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
     TResult? Function(FlightKind kind, RadioStation? target)? flightStarted,
-    TResult? Function(bool retrying)? attemptFailed,
+    TResult? Function(FlightFailure reason, bool retrying)? attemptFailed,
     TResult? Function()? retryStarted,
     TResult? Function(RadioStation station, bool paused, String? trackTitle)?
     landed,
@@ -1995,7 +2022,7 @@ class _$PlaybackChangedImpl implements PlaybackChanged {
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
     TResult Function(FlightKind kind, RadioStation? target)? flightStarted,
-    TResult Function(bool retrying)? attemptFailed,
+    TResult Function(FlightFailure reason, bool retrying)? attemptFailed,
     TResult Function()? retryStarted,
     TResult Function(RadioStation station, bool paused, String? trackTitle)?
     landed,
@@ -2142,7 +2169,8 @@ class _$TrackChangedImpl implements TrackChanged {
   TResult when<TResult extends Object?>({
     required TResult Function(FlightKind kind, RadioStation? target)
     flightStarted,
-    required TResult Function(bool retrying) attemptFailed,
+    required TResult Function(FlightFailure reason, bool retrying)
+    attemptFailed,
     required TResult Function() retryStarted,
     required TResult Function(
       RadioStation station,
@@ -2161,7 +2189,7 @@ class _$TrackChangedImpl implements TrackChanged {
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
     TResult? Function(FlightKind kind, RadioStation? target)? flightStarted,
-    TResult? Function(bool retrying)? attemptFailed,
+    TResult? Function(FlightFailure reason, bool retrying)? attemptFailed,
     TResult? Function()? retryStarted,
     TResult? Function(RadioStation station, bool paused, String? trackTitle)?
     landed,
@@ -2176,7 +2204,7 @@ class _$TrackChangedImpl implements TrackChanged {
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
     TResult Function(FlightKind kind, RadioStation? target)? flightStarted,
-    TResult Function(bool retrying)? attemptFailed,
+    TResult Function(FlightFailure reason, bool retrying)? attemptFailed,
     TResult Function()? retryStarted,
     TResult Function(RadioStation station, bool paused, String? trackTitle)?
     landed,
@@ -2295,7 +2323,8 @@ class _$SwitchedOffImpl implements SwitchedOff {
   TResult when<TResult extends Object?>({
     required TResult Function(FlightKind kind, RadioStation? target)
     flightStarted,
-    required TResult Function(bool retrying) attemptFailed,
+    required TResult Function(FlightFailure reason, bool retrying)
+    attemptFailed,
     required TResult Function() retryStarted,
     required TResult Function(
       RadioStation station,
@@ -2314,7 +2343,7 @@ class _$SwitchedOffImpl implements SwitchedOff {
   @optionalTypeArgs
   TResult? whenOrNull<TResult extends Object?>({
     TResult? Function(FlightKind kind, RadioStation? target)? flightStarted,
-    TResult? Function(bool retrying)? attemptFailed,
+    TResult? Function(FlightFailure reason, bool retrying)? attemptFailed,
     TResult? Function()? retryStarted,
     TResult? Function(RadioStation station, bool paused, String? trackTitle)?
     landed,
@@ -2329,7 +2358,7 @@ class _$SwitchedOffImpl implements SwitchedOff {
   @optionalTypeArgs
   TResult maybeWhen<TResult extends Object?>({
     TResult Function(FlightKind kind, RadioStation? target)? flightStarted,
-    TResult Function(bool retrying)? attemptFailed,
+    TResult Function(FlightFailure reason, bool retrying)? attemptFailed,
     TResult Function()? retryStarted,
     TResult Function(RadioStation station, bool paused, String? trackTitle)?
     landed,
