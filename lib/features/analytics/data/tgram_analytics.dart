@@ -12,6 +12,7 @@ final class TgramAnalytics implements Analytics {
     required this.serverUrl,
     required this.sessionId,
     this.details = const {},
+    this.phoneLocale = '',
     this.client,
   });
 
@@ -24,6 +25,10 @@ final class TgramAnalytics implements Analytics {
 
   /// The launch details, sent with every event of [sessionId].
   final Map<String, Object> details;
+
+  /// The phone's language and region, sent only with the events that carry
+  /// it; never when empty.
+  final String phoneLocale;
   final http.Client? client;
   var _described = false;
 
@@ -39,7 +44,15 @@ final class TgramAnalytics implements Analytics {
   void track(AppEvent event) {
     try {
       _ready();
-      TGA.track(event.name, sessionId, properties: event.properties);
+      TGA.track(
+        event.name,
+        sessionId,
+        properties: {
+          ...event.properties,
+          if (event.carriesPhoneLocale && phoneLocale.isNotEmpty)
+            'phone_locale': phoneLocale,
+        },
+      );
     } catch (_) {
       // Statistics never reach the radio.
     }

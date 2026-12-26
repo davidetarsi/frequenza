@@ -21,6 +21,16 @@ class AppEvent with _$AppEvent {
     @Default({}) Map<String, Object> properties,
   ]) = _AppEvent;
 
+  static const _withPhoneLocale = {
+    'welcome_completed',
+    'flight_failed',
+    'playback_broken',
+  };
+
+  /// Whether the event also says the phone's language and region: only the
+  /// first welcome and the failures, where they help understand the cause.
+  bool get carriesPhoneLocale => _withPhoneLocale.contains(name);
+
   factory AppEvent.appOpened({required bool firstOpen}) =>
       AppEvent('app_opened', {'first_open': firstOpen});
 

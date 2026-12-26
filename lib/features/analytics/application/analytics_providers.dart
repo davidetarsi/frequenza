@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' show Locale, PlatformDispatcher;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -28,6 +29,22 @@ AnalyticsKeys analyticsKeys(Ref ref) => (
 /// The HTTP client for the events; the package's own when null.
 @Riverpod(keepAlive: true)
 http.Client? analyticsHttpClient(Ref ref) => null;
+
+/// The language and region set on the phone, like `de-AT`: a setting, not a
+/// position, and not the app's own language.
+@Riverpod(keepAlive: true)
+String phoneLocale(Ref ref) =>
+    phoneLocaleTag(PlatformDispatcher.instance.locale);
+
+/// Language and region only; empty when the language is unknown.
+String phoneLocaleTag(Locale locale) {
+  final Locale(:languageCode, :countryCode) = locale;
+  if (languageCode.isEmpty || languageCode == 'und') return '';
+  return [
+    languageCode,
+    if (countryCode != null && countryCode.isNotEmpty) countryCode,
+  ].join('-');
+}
 
 /// A launch code: 32 random hex characters, never stored.
 String newAnalyticsSessionId() {
@@ -68,6 +85,7 @@ Analytics analytics(Ref ref) {
     serverUrl: keys.serverUrl,
     sessionId: ref.watch(analyticsSessionIdProvider)!,
     details: ref.watch(analyticsSessionDetailsProvider),
+    phoneLocale: ref.watch(phoneLocaleProvider),
     client: ref.watch(analyticsHttpClientProvider),
   );
   ref.onDispose(analytics.close);
