@@ -144,12 +144,13 @@ void main() {
     expect(handler.mediaItem.value!.artUri, fallbackArt);
   });
 
-  test('player event errors become error state', () async {
-    final next = handler.playbackState.skip(1).first;
+  test('a stream error does not touch the notification', () async {
+    await emit(ProcessingState.ready, playing: true);
     player.events.addError(StateError('Disconnected'));
-    final state = await next;
-    expect(state.processingState, AudioProcessingState.error);
-    expect(state.playing, isFalse);
+    await pumpEventQueue();
+    final state = handler.playbackState.value;
+    expect(state.processingState, AudioProcessingState.ready);
+    expect(state.playing, isTrue);
   });
 
   test('a completed live stream is published as not playing', () async {
@@ -405,11 +406,20 @@ void main() {
       expect(leftAt, hasLength(1));
     });
 
-    test('a stream error leaves the foreground', () async {
+    test('a stream error keeps the foreground for the reconnection', () async {
       await emit(ProcessingState.ready, playing: true);
-      final next = handler.playbackState.skip(1).first;
       player.events.addError(StateError('Disconnected'));
-      await next;
+      await pumpEventQueue();
+      handler.showControls(flying: true, saved: false);
+      expect(leftAt, isEmpty);
+    });
+
+    test('a failed reconnection leaves the foreground', () async {
+      await emit(ProcessingState.ready, playing: true);
+      player.events.addError(StateError('Disconnected'));
+      handler.showControls(flying: true, saved: false);
+      await emit(ProcessingState.idle, playing: false);
+      handler.showControls(flying: false, saved: false);
       expect(leftAt, hasLength(1));
     });
 

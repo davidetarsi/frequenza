@@ -21,14 +21,10 @@ class RadioAudioHandler extends BaseAudioHandler implements RadioMediaSession {
   }) : _leaveForeground = leaveForeground ?? _nativeLeaveForeground {
     _events = player.playbackEventStream.listen(
       _publish,
-      onError: (Object error) {
-        _show(
-          playbackState.value.copyWith(
-            processingState: AudioProcessingState.error,
-            playing: false,
-          ),
-        );
-      },
+      // The radio reconnects a broken stream, or stops it. Showing the error
+      // would leave the foreground, and from the background Android may not
+      // let the service back in.
+      onError: (Object _) {},
     );
   }
 
@@ -48,15 +44,14 @@ class RadioAudioHandler extends BaseAudioHandler implements RadioMediaSession {
   Future<void> Function()? _stopRadio;
 
   /// The service stays in the foreground while paused, so the radio can
-  /// resume from the background; once it has really stopped (stopped,
-  /// ended, broken) it leaves, which also lets the notification close.
+  /// resume from the background; once it has really stopped (stopped
+  /// or ended) it leaves, which also lets the notification close.
   final Future<void> Function() _leaveForeground;
   bool _stopped = true;
 
   static const _stoppedStates = {
     AudioProcessingState.idle,
     AudioProcessingState.completed,
-    AudioProcessingState.error,
   };
 
   static Future<void> _nativeLeaveForeground() async {

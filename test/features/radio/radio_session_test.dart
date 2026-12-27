@@ -162,6 +162,11 @@ void main() {
       }
     });
 
+    test('closing a broken stream keeps it broken', () {
+      final broken = next(onAir, const PlaybackChanged(PlaybackStatus.error));
+      expect(next(broken, const PlaybackChanged(PlaybackStatus.idle)), broken);
+    });
+
     test('a track title is shown', () {
       expect(
         next(onAir, const TrackChanged('Next')),

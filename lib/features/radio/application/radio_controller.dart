@@ -31,6 +31,11 @@ class RadioController extends _$RadioController {
   /// stream, and with it the notification.
   Timer? _pause;
 
+  /// The breaks of the station on air, forgotten once it plays for a while
+  /// or the listener starts a flight.
+  int _breaks = 0;
+  Timer? _breakWindow;
+
   RadioAudioService get _audioService => ref.read(radioAudioServiceProvider);
 
   void _apply(RadioEvent event) => state = next(state, event);
@@ -41,9 +46,20 @@ class RadioController extends _$RadioController {
     var active = true;
     final statusSubscription = audio.playbackStatusStream.listen((status) {
       if (!active) return;
+      final before = state;
+      // Broken while silent (paused, or already closed): it must not play
+      // again by itself.
+      if (status == PlaybackStatus.error &&
+          before is OnAir &&
+          before.playback != OnAirPlayback.playing &&
+          before.playback != OnAirPlayback.buffering) {
+        unawaited(_audioService.stop());
+        return;
+      }
       _apply(PlaybackChanged(status));
       _watchStall();
       _watchPause();
+      if (status == PlaybackStatus.error && before is OnAir) _onBreak(before);
     });
     final trackSubscription = audio.trackTitleStream.listen((title) {
       if (!active) return;
@@ -59,6 +75,7 @@ class RadioController extends _$RadioController {
       active = false;
       _stall?.cancel();
       _pause?.cancel();
+      _breakWindow?.cancel();
       unawaited(pauseSubscription.cancel());
       _currentTuneToken = null;
       unawaited(statusSubscription.cancel());
@@ -127,15 +144,29 @@ class RadioController extends _$RadioController {
           now.station != station) {
         return;
       }
-      unawaited(
-        _fly(
-          () async => station,
-          retries: ref.read(flightTimingProvider).autoRetries,
-          kind: FlightKind.reconnect,
-        ),
-      );
+      unawaited(_reconnect(station, automatic: true));
     });
   }
+
+  /// A stream broke on air: reconnected at once, unless it keeps breaking.
+  void _onBreak(OnAir before) {
+    final timing = ref.read(flightTimingProvider);
+    _breaks++;
+    _breakWindow?.cancel();
+    if (_breaks > timing.autoRetries) {
+      unawaited(_audioService.stop());
+    } else {
+      unawaited(_reconnect(before.station, automatic: true));
+    }
+  }
+
+  Future<void> _reconnect(RadioStation station, {bool automatic = false}) =>
+      _fly(
+        () async => station,
+        retries: ref.read(flightTimingProvider).autoRetries,
+        kind: FlightKind.reconnect,
+        automatic: automatic,
+      );
 
   void _watchPause() {
     _pause?.cancel();
@@ -159,11 +190,13 @@ class RadioController extends _$RadioController {
     required int retries,
     FlightKind kind = FlightKind.forward,
     RadioStation? target,
+    bool automatic = false,
   }) async {
     final token = Object();
     _currentTuneToken = token;
     _stall?.cancel();
     _pause?.cancel();
+    if (!automatic) _breaks = 0;
     bool current() => _currentTuneToken == token;
     final timing = ref.read(flightTimingProvider);
 
@@ -256,6 +289,13 @@ class RadioController extends _$RadioController {
         trackTitle: _trackTitle,
       ),
     );
+    // From here, not from the break: reconnecting is not listening.
+    _breakWindow?.cancel();
+    if (_breaks == 0) return;
+    _breakWindow = Timer(
+      ref.read(flightTimingProvider).breakWindow,
+      () => _breaks = 0,
+    );
   }
 
   /// Resumes the station on air; once its stream has closed (a long pause,
@@ -263,15 +303,11 @@ class RadioController extends _$RadioController {
   Future<void> play() async {
     final session = state;
     if (session is! OnAir) return;
-    if (session.playback != OnAirPlayback.ended) {
-      return _audioService.play();
-    }
-    final station = session.station;
-    await _fly(
-      () async => station,
-      retries: ref.read(flightTimingProvider).autoRetries,
-      kind: FlightKind.reconnect,
-    );
+    return switch (session.playback) {
+      OnAirPlayback.ended ||
+      OnAirPlayback.broken => _reconnect(session.station),
+      _ => _audioService.play(),
+    };
   }
 
   Future<void> pause() async {
