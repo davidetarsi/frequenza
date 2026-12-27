@@ -1,14 +1,16 @@
+import '../../../app/preferences/domain/app_preferences_repository.dart';
 import '../../radio/domain/radio_station.dart';
 import 'atlas/world_atlas.g.dart';
 import 'dst_rule.dart';
 import 'geo_point.dart';
 
-/// The station's wall-clock time as `HH:mm`. [approximate] is true when a
-/// multi-zone country gives no coordinates to pick the zone.
-({String hhmm, bool approximate})? localTimeOf(
+/// The station's wall-clock time, written in [format]. [approximate] is true
+/// when a multi-zone country gives no coordinates to pick the zone.
+({String time, bool approximate})? localTimeOf(
   RadioStation station,
-  DateTime nowUtc,
-) {
+  DateTime nowUtc, {
+  PreferredHours format = PreferredHours.h24,
+}) {
   final cities = countryZones[station.countryCode];
   if (cities == null || cities.isEmpty) return null;
   var (zone, _, _) = cities.first;
@@ -25,11 +27,18 @@ import 'geo_point.dart';
   final utc = nowUtc.toUtc();
   final offset = standard + (_inDaylightSaving(rule, standard, utc) ? 60 : 0);
   final local = utc.add(Duration(minutes: offset));
+  return (time: _written(local, format), approximate: approximate);
+}
+
+/// Midnight and noon are both 12 on a 12-hour clock.
+String _written(DateTime local, PreferredHours format) {
   String two(int value) => value.toString().padLeft(2, '0');
-  return (
-    hhmm: '${two(local.hour)}:${two(local.minute)}',
-    approximate: approximate,
-  );
+  final minutes = two(local.minute);
+  return switch (format) {
+    PreferredHours.h24 => '${two(local.hour)}:$minutes',
+    PreferredHours.h12 =>
+      '${(local.hour + 11) % 12 + 1}:$minutes ${local.hour < 12 ? 'AM' : 'PM'}',
+  };
 }
 
 /// Mirrors `rule_offset` in tool/world_atlas/generate.py.

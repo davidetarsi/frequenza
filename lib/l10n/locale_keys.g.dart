@@ -55,6 +55,10 @@ abstract class LocaleKeys {
   static const language = 'language';
   static const italian = 'italian';
   static const english = 'english';
+  static const hourFormat = 'hourFormat';
+  static const hours24 = 'hours24';
+  static const hours12 = 'hours12';
+  static const hourFormatSaveError = 'hourFormatSaveError';
   static const about = 'about';
   static const viewOnGitHub = 'viewOnGitHub';
   static const linkError = 'linkError';

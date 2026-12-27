@@ -34,10 +34,12 @@ void main() {
       expect(await repository.loadWelcomeRevision(), 2);
       expect(await repository.hasSeenAnyGuide(), isTrue);
       await repository.saveTheme(PreferredTheme.light);
+      await repository.saveHourFormat(PreferredHours.h12);
       await repository.saveAnalyticsConsent(true);
       await repository.saveWelcomeRevision(2);
       final restarted = SharedPreferencesRepository();
       expect(await restarted.loadTheme(), PreferredTheme.light);
+      expect(await restarted.loadHourFormat(), PreferredHours.h12);
       expect(await restarted.loadAnalyticsConsent(), isTrue);
       expect(await restarted.loadWelcomeRevision(), 2);
       final preferences = await SharedPreferences.getInstance();
@@ -49,9 +51,13 @@ void main() {
   test(
     'unknown appearance and absent values have compatible defaults',
     () async {
-      SharedPreferences.setMockInitialValues({'app.themeMode': 'future-theme'});
+      SharedPreferences.setMockInitialValues({
+        'app.themeMode': 'future-theme',
+        'app.hourFormat': 'future-format',
+      });
       final repository = SharedPreferencesRepository();
       expect(await repository.loadTheme(), PreferredTheme.system);
+      expect(await repository.loadHourFormat(), PreferredHours.h24);
       expect(await repository.loadAnalyticsConsent(), isNull);
       expect(await repository.loadWelcomeRevision(), 0);
       expect(await repository.hasSeenAnyGuide(), isFalse);
@@ -69,6 +75,10 @@ void main() {
     final repository = SharedPreferencesRepository();
     await expectLater(
       repository.saveTheme(PreferredTheme.dark),
+      throwsStateError,
+    );
+    await expectLater(
+      repository.saveHourFormat(PreferredHours.h12),
       throwsStateError,
     );
     await expectLater(repository.saveAnalyticsConsent(false), throwsStateError);

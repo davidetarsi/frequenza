@@ -522,3 +522,9 @@ Branch `feat/informazioni-e-vite`, sopra `feat/suono-sintonia`.
 - Dal 4 dicembre il workflow `bump_version.yml` non partiva più: GitHub blocca `pull_request_target` sui repository pubblici. Ora usa `pull_request`; `version.cjs` viene da `main`, il workflow dal branch della PR (solo branch di questo repository, mai i fork).
 - Le esecuzioni della stessa PR vanno una alla volta e leggono la punta del branch: prima due partenze insieme si pestavano i piedi.
 - Da verificare su GitHub alla prossima PR verso `main` con un'etichetta `version:*`: la correzione vale solo quando questo branch è in `develop`.
+
+## Formato ore — 27 dicembre 2026
+
+- Richiesta di Davide: nelle impostazioni la voce «Formato ore», dopo la lingua, con 24 ore (predefinito) e 12 ore. Con 12 ore l'ora locale della stazione è scritta come `6:05 PM`; con 24 resta `18:05`.
+- Preferenza `app.hourFormat` nello stesso archivio di tema e lingua. Il display cambia subito, senza toccare l'ascolto. Informativa aggiornata: il formato ore è tra le impostazioni locali.
+- **Da provare sul telefono:** l'ora in base 12 nel display, con testo di sistema grande.
