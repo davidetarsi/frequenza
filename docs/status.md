@@ -510,6 +510,12 @@ Branch `feat/informazioni-e-vite`, sopra `feat/suono-sintonia`.
 - Movimento ridotto: inquadratura finale immediata, senza zoom né disegno animato. Prove native di Brasile e Giappone catturate per l'anteprima; sagome offline verificate anche per Singapore, Fiji, Russia e Guyana francese. Controllo completo `bash tool/check.sh` superato con 462 test Flutter, analisi statica pulita e controlli Node/Python verdi. Dopo una rifinitura per il ritorno dal background su una stazione senza posizione, ripetuti analisi e 34 test mirati dell’atlante/mappa, tutti verdi. Anteprima GIF nativa di 10,6 secondi disponibile nel workspace, fuori dal repository.
 - Prossimo passo: giudizio di Davide sul movimento e collaudo della fluidità su telefono. Cartolina, foto e collezione restano nella fase successiva. Davide ha approvato l’anteprima e richiesto il merge in `develop`.
 
+## Aumento automatico della versione — 27 dicembre 2026
+
+- Dal 4 dicembre il workflow `bump_version.yml` non partiva più: GitHub blocca `pull_request_target` sui repository pubblici. Ora usa `pull_request`; `version.cjs` viene da `main`, il workflow dal branch della PR (solo branch di questo repository, mai i fork).
+- Le esecuzioni della stessa PR vanno una alla volta e leggono la punta del branch: prima due partenze insieme si pestavano i piedi.
+- Da verificare su GitHub alla prossima PR verso `main` con un'etichetta `version:*`: la correzione vale solo quando questo branch è in `develop`.
+
 ## Formato ore — 27 dicembre 2026
 
 - Richiesta di Davide: nelle impostazioni la voce «Formato ore», dopo la lingua, con 24 ore (predefinito) e 12 ore. Con 12 ore l'ora locale della stazione è scritta come `6:05 PM`; con 24 resta `18:05`.
