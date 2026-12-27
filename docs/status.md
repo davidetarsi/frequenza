@@ -509,3 +509,9 @@ Branch `feat/informazioni-e-vite`, sopra `feat/suono-sintonia`.
 - Sagome offline da Natural Earth 1:50m, con la stessa divisione dei territori già usata nell'atlante. Nuovo generatore `tool/world_atlas/outlines.py`, richiamato da `generate.sh`; coordinate semplificate e codificate a delta, circa 274 KB complessivi. Decodifica e tracciati memorizzati al primo utilizzo. Gestiti paesi piccoli, linea del cambio data e dati mancanti (restano mondo e rotta). Nessuna richiesta di rete aggiuntiva.
 - Movimento ridotto: inquadratura finale immediata, senza zoom né disegno animato. Prove native di Brasile e Giappone catturate per l'anteprima; sagome offline verificate anche per Singapore, Fiji, Russia e Guyana francese. Controllo completo `bash tool/check.sh` superato con 462 test Flutter, analisi statica pulita e controlli Node/Python verdi. Dopo una rifinitura per il ritorno dal background su una stazione senza posizione, ripetuti analisi e 34 test mirati dell’atlante/mappa, tutti verdi. Anteprima GIF nativa di 10,6 secondi disponibile nel workspace, fuori dal repository.
 - Prossimo passo: giudizio di Davide sul movimento e collaudo della fluidità su telefono. Cartolina, foto e collezione restano nella fase successiva. Davide ha approvato l’anteprima e richiesto il merge in `develop`.
+
+## Aumento automatico della versione — 27 dicembre 2026
+
+- Dal 4 dicembre il workflow `bump_version.yml` non partiva più: GitHub blocca `pull_request_target` sui repository pubblici. Ora usa `pull_request`; accanto al PAT gira solo lo script di `main`, mai quello della PR.
+- Le esecuzioni della stessa PR vanno una alla volta e leggono la punta del branch: prima due partenze insieme si pestavano i piedi.
+- Da verificare su GitHub alla prossima PR verso `main` con un'etichetta `version:*`: la correzione vale solo quando questo branch è in `develop`.
