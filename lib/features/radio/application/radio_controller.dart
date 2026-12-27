@@ -47,11 +47,12 @@ class RadioController extends _$RadioController {
     final statusSubscription = audio.playbackStatusStream.listen((status) {
       if (!active) return;
       final before = state;
-      // Broken while paused: closed like a long pause, it must not play again
-      // by itself.
+      // Broken while silent (paused, or already closed): it must not play
+      // again by itself.
       if (status == PlaybackStatus.error &&
           before is OnAir &&
-          before.playback == OnAirPlayback.paused) {
+          before.playback != OnAirPlayback.playing &&
+          before.playback != OnAirPlayback.buffering) {
         unawaited(_audioService.stop());
         return;
       }

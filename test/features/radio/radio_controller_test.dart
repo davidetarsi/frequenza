@@ -387,6 +387,19 @@ void main() {
         );
       });
 
+      test('once closed does not play again', () async {
+        audioService.emitStatus(PlaybackStatus.idle);
+        await pumpEventQueue();
+        audioService.emitStatus(PlaybackStatus.error);
+        await wait(90);
+
+        expect(audioService.played, [testStation]);
+        expect(
+          container.read(radioControllerProvider),
+          isOnAir(OnAirPlayback.ended),
+        );
+      });
+
       test('while paused closes instead of playing again', () async {
         await controller.pause();
         await pumpEventQueue();
