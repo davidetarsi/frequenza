@@ -7,6 +7,7 @@ class SharedPreferencesRepository implements AppPreferencesRepository {
   // Keep EasyLocalization's existing key when moving persistence behind the repository.
   static const _languageKey = 'locale';
   static const _themeKey = 'app.themeMode';
+  static const _hourFormatKey = 'app.hourFormat';
   static const _analyticsKey = 'app.analyticsOn';
   static const _legacyWelcomeKey = 'app.welcomeSeen';
   static const _welcomeRevisionKey = 'app.welcomeRevision';
@@ -37,6 +38,22 @@ class SharedPreferencesRepository implements AppPreferencesRepository {
   Future<void> saveTheme(PreferredTheme theme) async {
     final preferences = await SharedPreferences.getInstance();
     _requireSaved(await preferences.setString(_themeKey, theme.name));
+  }
+
+  @override
+  Future<PreferredHours> loadHourFormat() async {
+    final preferences = await SharedPreferences.getInstance();
+    final saved = preferences.getString(_hourFormatKey);
+    return PreferredHours.values.firstWhere(
+      (format) => format.name == saved,
+      orElse: () => PreferredHours.h24,
+    );
+  }
+
+  @override
+  Future<void> saveHourFormat(PreferredHours format) async {
+    final preferences = await SharedPreferences.getInstance();
+    _requireSaved(await preferences.setString(_hourFormatKey, format.name));
   }
 
   @override

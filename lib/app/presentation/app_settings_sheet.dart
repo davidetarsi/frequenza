@@ -13,6 +13,8 @@ import '../localization/presentation/change_language.dart';
 import '../localization/domain/app_language.dart';
 import '../links/app_version.dart';
 import '../links/external_links.dart';
+import '../preferences/application/app_hour_format.dart';
+import '../preferences/domain/app_preferences_repository.dart';
 import '../theme/app_theme_mode.dart';
 import 'open_app_link.dart';
 
@@ -25,6 +27,8 @@ class AppSettingsSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ref.watch(appThemeModeProvider);
+    final hours = ref.watch(appHourFormatProvider);
+    final currentHours = hours.valueOrNull ?? PreferredHours.h24;
     final statistics = ref.watch(analyticsConsentProvider);
     final currentMode = theme.valueOrNull ?? ThemeMode.system;
     final textTheme = Theme.of(context).textTheme;
@@ -79,6 +83,23 @@ class AppSettingsSheet extends ConsumerWidget {
             label: label.tr(context: context),
             selected: context.locale == locale,
             onTap: () => changeLanguage(context, ref, locale),
+          ),
+        const SizedBox(height: AppSpacing.medium),
+        Text(
+          LocaleKeys.hourFormat.tr(context: context),
+          style: textTheme.titleMedium,
+        ),
+        for (final (format, label, code) in const [
+          (PreferredHours.h24, LocaleKeys.hours24, '24'),
+          (PreferredHours.h12, LocaleKeys.hours12, '12'),
+        ])
+          AppSettingsOption(
+            leading: CodeBadge(code),
+            label: label.tr(context: context),
+            selected: currentHours == format,
+            onTap: hours.isLoading
+                ? null
+                : () => _setHourFormat(context, ref, format),
           ),
         const SizedBox(height: AppSpacing.medium),
         Text(
@@ -147,6 +168,22 @@ class AppSettingsSheet extends ConsumerWidget {
         ),
       ],
     );
+  }
+
+  /// Saves the hour format; says so when it cannot.
+  Future<void> _setHourFormat(
+    BuildContext context,
+    WidgetRef ref,
+    PreferredHours format,
+  ) async {
+    final saved = await ref.read(appHourFormatProvider.notifier).select(format);
+    if (!saved && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(LocaleKeys.hourFormatSaveError.tr(context: context)),
+        ),
+      );
+    }
   }
 
   /// Saves the statistics choice; says so when it cannot.
