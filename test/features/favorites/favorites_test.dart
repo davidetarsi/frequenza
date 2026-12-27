@@ -38,6 +38,7 @@ class MemoryFavorites implements FavoritesRepository {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  _restoreTests();
   test('saved stations survive reopening the preferences adapter', () async {
     SharedPreferences.setMockInitialValues({});
     final first = PreferencesFavoritesRepository();
@@ -112,4 +113,85 @@ void main() {
       expect(container.read(favoritesProvider).hasError, isFalse);
     },
   );
+}
+
+RadioStation _preset(String id) => station.copyWith(id: id, name: 'Radio $id');
+
+Future<(ProviderContainer, MemoryFavorites)> _loadedFavorites(
+  List<String> ids,
+) async {
+  final repository = MemoryFavorites()
+    ..items = [for (final id in ids) _preset(id)];
+  final container = ProviderContainer(
+    overrides: [favoritesRepositoryProvider.overrideWithValue(repository)],
+  );
+  addTearDown(container.dispose);
+  await container.read(favoritesProvider.future);
+  return (container, repository);
+}
+
+List<String> _savedIds(MemoryFavorites repository) => [
+  for (final s in repository.items) s.id,
+];
+
+List<String> _shownIds(ProviderContainer container) => [
+  for (final s in container.read(favoritesProvider).requireValue.stations) s.id,
+];
+
+void _restoreTests() {
+  group('undo of a removed favorite', () {
+    test('puts the station back where it was', () async {
+      final (container, repository) = await _loadedFavorites(['a', 'b', 'c']);
+      final favorites = container.read(favoritesProvider.notifier);
+
+      await favorites.toggle(_preset('b'));
+      expect(_savedIds(repository), ['a', 'c']);
+      await favorites.restore(_preset('b'), 1);
+
+      expect(_savedIds(repository), ['a', 'b', 'c']);
+      expect(_shownIds(container), ['a', 'b', 'c']);
+    });
+
+    test('does not duplicate a station already saved again', () async {
+      final (container, repository) = await _loadedFavorites(['a', 'b']);
+      final favorites = container.read(favoritesProvider.notifier);
+
+      await favorites.toggle(_preset('a'));
+      await favorites.toggle(_preset('a'));
+      expect(_savedIds(repository), ['b', 'a']);
+      await favorites.restore(_preset('a'), 0);
+
+      expect(_savedIds(repository), ['b', 'a']);
+      expect(_shownIds(container), ['b', 'a']);
+    });
+
+    test('waits for a save in progress and keeps its change', () async {
+      final (container, repository) = await _loadedFavorites(['a', 'b', 'c']);
+      final favorites = container.read(favoritesProvider.notifier);
+      await favorites.toggle(_preset('b'));
+
+      final pendingSave = repository.pendingSave = Completer<void>();
+      final adding = favorites.toggle(_preset('d'));
+      expect(container.read(favoritesProvider).isLoading, isTrue);
+      final undo = favorites.restore(_preset('b'), 1);
+      repository.pendingSave = null;
+      pendingSave.complete();
+      await adding;
+      await undo;
+
+      expect(_savedIds(repository), ['a', 'b', 'c', 'd']);
+      expect(_shownIds(container), ['a', 'b', 'c', 'd']);
+    });
+
+    test('clamps an index past the end of a shorter list', () async {
+      final (container, repository) = await _loadedFavorites(['a', 'b', 'c']);
+      final favorites = container.read(favoritesProvider.notifier);
+      await favorites.toggle(_preset('c'));
+      await favorites.toggle(_preset('b'));
+
+      await favorites.restore(_preset('c'), 2);
+
+      expect(_savedIds(repository), ['a', 'c']);
+    });
+  });
 }

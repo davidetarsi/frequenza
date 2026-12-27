@@ -11,11 +11,6 @@ abstract final class AppMotion {
   static const marqueePause = Duration(milliseconds: 1200);
   static const marqueeLaps = 3;
 
-  /// The favorites count swelling when a station is saved.
-  static const countPulse = Duration(milliseconds: 400);
-  static const countPulseScale = 1.25;
-  static const countPulseCurve = Curves.easeInOut;
-
   /// The diary growing out of the radio's screen, and back.
   static const diaryOpen = Duration(milliseconds: 520);
   static const diaryClose = Duration(milliseconds: 340);

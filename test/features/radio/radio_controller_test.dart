@@ -93,15 +93,26 @@ class FakeAudioService implements RadioAudioService {
   /// The title each station sends as soon as it connects, by id.
   final titlesOnConnect = <String, String>{};
 
+  /// When set, every stream fails to load: playStation throws it.
+  Object? loadError;
+
+  /// When true, every stream breaks right after it starts buffering.
+  var breaksOnConnect = false;
+
   @override
   Future<void> playStation(RadioStation station) async {
     lastPlayedStation = station;
     played.add(station);
+    if (loadError != null) throw loadError!;
     trackTitles.add(null);
     final title = titlesOnConnect[station.id];
     if (title != null) trackTitles.add(title);
     emitStatus(PlaybackStatus.buffering);
-    if (autoPlay) emitStatus(PlaybackStatus.playing);
+    if (breaksOnConnect) {
+      emitStatus(PlaybackStatus.error);
+    } else if (autoPlay) {
+      emitStatus(PlaybackStatus.playing);
+    }
   }
 
   final landed = <RadioStation>[];
@@ -545,6 +556,43 @@ void main() {
       expect(repository.avoids[1], contains('station-1'));
       expect(repository.avoids[2], contains('station-1'));
     });
+
+    // A stream that fails fails at once: the flight must not wait for the
+    // attempt timeout. Three attempts by timeout would take 3 × 300 ms.
+    final timeoutsOfThreeAttempts = fastFlights.attemptTimeout * 3;
+
+    test('a stream that cannot load fails fast after three tries', () async {
+      audioService.loadError = Exception('Source error');
+      repository.stationToReturn = testStation;
+      final clock = Stopwatch()..start();
+
+      await controller.tuneRandom();
+
+      expect(clock.elapsed, lessThan(timeoutsOfThreeAttempts));
+      expect(repository.randomCalls, 3);
+      expect(audioService.played, hasLength(3));
+      expect(read(), isFailedFor(FlightFailure.stream));
+      expect(audioService.tuningSoundActive, isFalse);
+      expect(audioService.landed, isEmpty);
+    });
+
+    test(
+      'a stream that breaks while buffering fails fast after three tries',
+      () async {
+        audioService.breaksOnConnect = true;
+        repository.stationToReturn = testStation;
+        final clock = Stopwatch()..start();
+
+        await controller.tuneRandom();
+
+        expect(clock.elapsed, lessThan(timeoutsOfThreeAttempts));
+        expect(repository.randomCalls, 3);
+        expect(audioService.played, hasLength(3));
+        expect(read(), isFailedFor(FlightFailure.stream));
+        expect(audioService.tuningSoundActive, isFalse);
+        expect(audioService.landed, isEmpty);
+      },
+    );
 
     group('a failed flight says why', () {
       for (final reason in [FlightFailure.network, FlightFailure.catalog]) {

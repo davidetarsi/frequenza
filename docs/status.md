@@ -516,3 +516,9 @@ Branch `feat/informazioni-e-vite`, sopra `feat/suono-sintonia`.
 - Se lo stream cade mentre suona, la stazione si ricollega subito. Alla terza caduta senza un minuto di fila in onda (`breakWindow`, contato da quando la stazione riparte) si ferma e mostra «Riprova». Se cade mentre è in pausa si chiude, senza ripartire da sola.
 - La notifica non esce più dal primo piano a ogni errore, ma solo quando la radio si ferma davvero: rientrarci dal background può essere vietato da Android.
 - **Da provare sul telefono:** radio accesa, schermo spento, modalità aereo per 15 secondi, poi rete di nuovo attiva. La radio deve ripartire, oppure fermarsi con «Riprova»; nel logcat non deve comparire `ForegroundServiceStartNotAllowedException`.
+
+## Aumento automatico della versione — 27 dicembre 2026
+
+- Dal 4 dicembre il workflow `bump_version.yml` non partiva più: GitHub blocca `pull_request_target` sui repository pubblici. Ora usa `pull_request`; `version.cjs` viene da `main`, il workflow dal branch della PR (solo branch di questo repository, mai i fork).
+- Le esecuzioni della stessa PR vanno una alla volta e leggono la punta del branch: prima due partenze insieme si pestavano i piedi.
+- Da verificare su GitHub alla prossima PR verso `main` con un'etichetta `version:*`: la correzione vale solo quando questo branch è in `develop`.

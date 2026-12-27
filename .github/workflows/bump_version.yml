@@ -1,13 +1,19 @@
 name: Bump Android Version
 
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, reopened, synchronize, labeled, unlabeled]
 
 permissions:
   contents: read
   pull-requests: read
+
+# Opening a PR with its label starts two runs at once: the second one waits,
+# otherwise both write the same file and one fails.
+concurrency:
+  group: bump-version-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
 
 jobs:
   bump-version:
@@ -16,11 +22,12 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # pull_request_target runs this workflow from main. Never check out or
-      # execute PR code here: the checkout below is main, for version.cjs.
+      # GitHub blocks pull_request_target on public repositories. This file
+      # comes from the PR branch (never from a fork), version.cjs from main.
       - name: ⬇️ Checkout main
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
       - name: Update version on the PR branch
@@ -51,7 +58,9 @@ jobs:
             }
 
             const base = await readPubspec(pr.base.sha);
-            const head = await readPubspec(pr.head.sha);
+            // The branch tip, not the event's commit: a run that waited in the
+            // queue must see what the previous one wrote.
+            const head = await readPubspec(pr.head.ref);
             parseVersion(head.text, { allowMissingBuild: true });
             const version = formatVersion(
               nextVersion(parseVersion(base.text, { allowMissingBuild: true }), label));
