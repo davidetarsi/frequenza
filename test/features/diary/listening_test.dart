@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frequenza/features/diary/domain/listening.dart';
 import 'package:frequenza/features/radio/application/flight_timing.dart';
+import 'package:frequenza/features/radio/domain/flight_failure.dart';
 import 'package:frequenza/features/radio/domain/journey.dart';
 import 'package:frequenza/features/radio/domain/radio_session.dart';
 
@@ -84,13 +85,12 @@ void main() {
     expect(tracker.tick(s(60)), isEmpty);
   });
 
-  test('a broken stream ends the listen', () {
+  test('a stream that stays broken ends the listen where it broke', () {
     tracker.observe(playing, s(0));
     tracker.tick(s(30));
-    expect(tracker.observe(onAir(OnAirPlayback.broken), s(35)), [
-      FinishListen(paris, seconds: 35),
-    ]);
-    expect(tracker.tick(s(90)), isEmpty);
+    expect(tracker.observe(onAir(OnAirPlayback.broken), s(35)), isEmpty);
+    expect(tracker.tick(s(126)), [FinishListen(paris, seconds: 35)]);
+    expect(tracker.tick(s(150)), isEmpty);
   });
 
   test('ticks without change write nothing', () {
@@ -138,6 +138,29 @@ void main() {
       expect(tracker.observe(onAir(OnAirPlayback.paused), s(75)), [
         FinishListen(paris, seconds: 60),
       ]);
+    });
+
+    test('that breaks the stream keeps the listen once it plays again', () {
+      tracker.observe(playing, s(0));
+      tracker.tick(s(30));
+      expect(tracker.observe(onAir(OnAirPlayback.broken), s(40)), isEmpty);
+      expect(tracker.observe(reconnecting, s(40)), isEmpty);
+      expect(tracker.observe(playing, s(80)), isEmpty);
+      expect(tracker.tick(s(100)), [const UpdateListen(60)]);
+    });
+
+    test('that never ends closes the listen where the stream broke', () {
+      tracker.observe(playing, s(0));
+      tracker.tick(s(30));
+      tracker.observe(onAir(OnAirPlayback.broken), s(40));
+      tracker.observe(reconnecting, s(40));
+      expect(
+        tracker.observe(
+          const RadioSession.failed(Journey(), reason: FlightFailure.network),
+          s(95),
+        ),
+        [FinishListen(paris, seconds: 40)],
+      );
     });
 
     test('outlasts the longest automatic reconnection', () {
