@@ -512,6 +512,6 @@ Branch `feat/informazioni-e-vite`, sopra `feat/suono-sintonia`.
 
 ## Aumento automatico della versione — 27 dicembre 2026
 
-- Dal 4 dicembre il workflow `bump_version.yml` non partiva più: GitHub blocca `pull_request_target` sui repository pubblici. Ora usa `pull_request`; accanto al PAT gira solo lo script di `main`, mai quello della PR.
+- Dal 4 dicembre il workflow `bump_version.yml` non partiva più: GitHub blocca `pull_request_target` sui repository pubblici. Ora usa `pull_request`; `version.cjs` viene da `main`, il workflow dal branch della PR (solo branch di questo repository, mai i fork).
 - Le esecuzioni della stessa PR vanno una alla volta e leggono la punta del branch: prima due partenze insieme si pestavano i piedi.
 - Da verificare su GitHub alla prossima PR verso `main` con un'etichetta `version:*`: la correzione vale solo quando questo branch è in `develop`.

@@ -22,8 +22,8 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # GitHub blocks pull_request_target on public repositories. The PAT is
-      # used below: check out main for version.cjs, never the PR's own code.
+      # GitHub blocks pull_request_target on public repositories. This file
+      # comes from the PR branch (never from a fork), version.cjs from main.
       - name: ⬇️ Checkout main
         uses: actions/checkout@v4
         with:

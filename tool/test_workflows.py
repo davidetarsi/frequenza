@@ -79,14 +79,14 @@ class CiTest(unittest.TestCase):
         self.assertIn('bash tool/check.sh', commands)
         self.assertIn('git diff --exit-code', commands)
 
-    def test_bump_never_runs_pr_code(self):
+    def test_bump_takes_the_version_script_from_main(self):
         workflow = load('bump_version.yml')
         # GitHub blocca pull_request_target sui repository pubblici.
         self.assertEqual(list(workflow['on']), ['pull_request'])
         checkouts = [s for s in steps(workflow)
                      if s.get('uses', '').startswith('actions/checkout@')]
         self.assertEqual(len(checkouts), 1)
-        # Senza ref si scaricherebbe il codice della PR, accanto al PAT.
+        # Senza ref si scaricherebbe il codice della PR.
         self.assertEqual(checkouts[0]['with']['ref'], '${{ github.event.pull_request.base.sha }}')
 
     def test_bump_runs_one_at_a_time_on_the_branch_tip(self):
