@@ -18,8 +18,13 @@ abstract interface class RadioMediaSession {
 
   /// The journey as the app sees it. While [flying] the notification stays
   /// up as «connecting» and its keys do nothing; once landed it shows the
-  /// station's keys, the heart filled when the station is [saved].
-  void showControls({required bool flying, required bool saved});
+  /// station's keys, the heart filled when the station is [saved]. Pause
+  /// gives up while [reconnecting], which may take a minute.
+  void showControls({
+    required bool flying,
+    required bool saved,
+    bool reconnecting = false,
+  });
 
   /// Registers the application stop operation. The service waits until the
   /// controller has cancelled flights, stopped static and closed the stream.

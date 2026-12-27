@@ -75,7 +75,11 @@ class RecordingSession implements RadioMediaSession {
   void showFlight() => flights++;
 
   @override
-  void showControls({required bool flying, required bool saved}) {}
+  void showControls({
+    required bool flying,
+    required bool saved,
+    bool reconnecting = false,
+  }) {}
 
   @override
   void setStopHandler(Future<void> Function()? stop) {}

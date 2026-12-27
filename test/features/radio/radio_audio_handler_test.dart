@@ -229,6 +229,20 @@ void main() {
     expect(player.plays, 0);
   });
 
+  test('pause gives up a reconnection', () async {
+    var stops = 0;
+    handler.setStopHandler(() async => stops++);
+    handler.showControls(flying: true, reconnecting: true, saved: false);
+
+    await handler.pause();
+
+    expect(stops, 1);
+    expect(
+      handler.playbackState.value.processingState,
+      AudioProcessingState.idle,
+    );
+  });
+
   test('after the flight an idle player closes the notification', () async {
     handler.showControls(flying: true, saved: false);
     await emit(ProcessingState.idle, playing: false);

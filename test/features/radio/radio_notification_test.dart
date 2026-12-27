@@ -14,6 +14,7 @@ import 'package:frequenza/features/radio/application/radio_providers.dart';
 import 'package:frequenza/features/radio/data/just_audio_service.dart';
 import 'package:frequenza/features/radio/data/radio_audio_handler.dart';
 import 'package:frequenza/features/radio/domain/radio_audio_service.dart';
+import 'package:frequenza/features/radio/domain/radio_session.dart';
 import 'package:frequenza/features/radio/domain/radio_station.dart';
 import 'package:just_audio/just_audio.dart';
 import '../favorites/favorites_test.dart';
@@ -199,6 +200,19 @@ void main() {
       handler.playbackState.value.processingState,
       isNot(AudioProcessingState.loading),
     );
+  });
+
+  test('pause from the notification ends a reconnection', () async {
+    repository.stationToReturn = numbered(1);
+    await controller().tuneRandom();
+    audio.loadError = Exception('offline');
+    audio.emitStatus(PlaybackStatus.error);
+    await settle();
+    expect(container.read(radioControllerProvider), isA<Flying>());
+
+    await handler.pause();
+
+    expect(container.read(radioControllerProvider), isA<Off>());
   });
 
   test('the heart saves and unsaves the station on air', () async {

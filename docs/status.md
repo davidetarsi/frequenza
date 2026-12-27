@@ -514,8 +514,9 @@ Branch `feat/informazioni-e-vite`, sopra `feat/suono-sintonia`.
 
 - `just_audio` toglie gli errori da `playerStateStream`: il servizio ora li legge da `playbackEventStream`, quindi arrivano allo stato della radio.
 - Se lo stream cade mentre suona, la stazione si ricollega subito. Alla terza caduta senza un minuto di fila in onda (`breakWindow`, contato da quando la stazione riparte) si ferma e mostra «Riprova». Se cade mentre è in pausa si chiude, senza ripartire da sola.
+- Il 28 dicembre la riconnessione automatica è diventata più paziente: riprova la stessa stazione per circa un minuto (`FlightTiming.reconnectWindow`), con pause che raddoppiano da 0,9 a 10 secondi, invece di 3 tentativi in pochi secondi. Il fruscio si ferma dopo il terzo tentativo fallito. Intanto dalla manopola si può cambiare stazione, e la pausa dalla notifica ferma la radio. Manopola, Preferiti e Indietro restano com'erano.
 - La notifica non esce più dal primo piano a ogni errore, ma solo quando la radio si ferma davvero: rientrarci dal background può essere vietato da Android.
-- **Da provare sul telefono:** radio accesa, schermo spento, modalità aereo per 15 secondi, poi rete di nuovo attiva. La radio deve ripartire, oppure fermarsi con «Riprova»; nel logcat non deve comparire `ForegroundServiceStartNotAllowedException`.
+- **Da provare sul telefono:** radio accesa, schermo spento, modalità aereo per 15 e poi per 40 secondi, poi rete di nuovo attiva. La radio deve ripartire, oppure fermarsi con «Riprova»; nel logcat non deve comparire `ForegroundServiceStartNotAllowedException`.
 
 ## Aumento automatico della versione — 27 dicembre 2026
 

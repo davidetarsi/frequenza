@@ -184,7 +184,8 @@ class RadioController extends _$RadioController {
   }
 
   /// One flight: every attempt lasts at least [FlightTiming.minimum] and
-  /// lands only once the station really plays.
+  /// lands only once the station really plays. An [automatic] one ignores
+  /// [retries] and keeps trying for [FlightTiming.reconnectWindow].
   Future<void> _fly(
     Future<RadioStation?> Function() pick, {
     required int retries,
@@ -199,6 +200,7 @@ class RadioController extends _$RadioController {
     if (!automatic) _breaks = 0;
     bool current() => _currentTuneToken == token;
     final timing = ref.read(flightTimingProvider);
+    final clock = Stopwatch()..start();
 
     _apply(FlightStarted(kind, target: target));
     await _audioService.startTuningSound();
@@ -211,14 +213,22 @@ class RadioController extends _$RadioController {
 
       await _audioService.stop();
       if (!current()) return;
-      final retrying = attempt < retries;
+      final pause = automatic
+          ? timing.reconnectPause(attempt)
+          : timing.signalLostPause;
+      final retrying = automatic
+          ? clock.elapsed + pause < timing.reconnectWindow
+          : attempt < retries;
       if (!retrying) {
         await _audioService.stopTuningSound();
         if (current()) _apply(AttemptFailed(reason, retrying: false));
         return;
       }
       _apply(AttemptFailed(reason, retrying: true));
-      await Future<void>.delayed(timing.signalLostPause);
+      // No minute of static in the ears while the network is away.
+      if (attempt >= timing.autoRetries) await _audioService.stopTuningSound();
+      if (!current()) return;
+      await Future<void>.delayed(pause);
     }
   }
 
