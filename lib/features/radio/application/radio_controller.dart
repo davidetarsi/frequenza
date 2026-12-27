@@ -315,6 +315,8 @@ class RadioController extends _$RadioController {
     _currentTuneToken = token;
     _stall?.cancel();
     _pause?.cancel();
+    _breakWindow?.cancel();
+    _breaks = 0;
     await _audioService.stopTuningSound();
     if (_currentTuneToken != token) return;
     await _audioService.stop();

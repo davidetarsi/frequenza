@@ -321,6 +321,22 @@ void main() {
         );
       });
 
+      test('counts the breaks from zero after the radio is off', () async {
+        for (var i = 0; i < 2; i++) {
+          audioService.emitStatus(PlaybackStatus.error);
+          await wait(90);
+        }
+        await controller.stop();
+        await controller.tuneBack();
+        audioService.emitStatus(PlaybackStatus.error);
+        await wait(90);
+
+        expect(
+          container.read(radioControllerProvider),
+          isOnAir(OnAirPlayback.playing),
+        );
+      });
+
       test('the time spent reconnecting is not listening', () async {
         final slow = ProviderContainer(
           overrides: [
