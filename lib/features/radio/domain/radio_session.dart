@@ -103,6 +103,12 @@ RadioSession next(RadioSession session, RadioEvent event) =>
           playback: paused ? OnAirPlayback.paused : OnAirPlayback.playing,
           trackTitle: trackTitle,
         ),
+      // Closing a broken stream does not repair it.
+      (
+        OnAir(playback: OnAirPlayback.broken),
+        PlaybackChanged(status: PlaybackStatus.idle),
+      ) =>
+        session,
       (final OnAir onAir, PlaybackChanged(:final status)) => onAir.copyWith(
         playback: switch (status) {
           PlaybackStatus.playing => OnAirPlayback.playing,

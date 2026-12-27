@@ -6,7 +6,7 @@ part of 'radio_controller.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$radioControllerHash() => r'5b154e4698d64ef660b008dcd2c4311d5a3567d9';
+String _$radioControllerHash() => r'39d526db49c82cac3e05449215f374f0daff3170';
 
 /// Runs the radio's effects (static, stream, timers); every change of
 /// state is decided by [next].

@@ -509,3 +509,10 @@ Branch `feat/informazioni-e-vite`, sopra `feat/suono-sintonia`.
 - Sagome offline da Natural Earth 1:50m, con la stessa divisione dei territori già usata nell'atlante. Nuovo generatore `tool/world_atlas/outlines.py`, richiamato da `generate.sh`; coordinate semplificate e codificate a delta, circa 274 KB complessivi. Decodifica e tracciati memorizzati al primo utilizzo. Gestiti paesi piccoli, linea del cambio data e dati mancanti (restano mondo e rotta). Nessuna richiesta di rete aggiuntiva.
 - Movimento ridotto: inquadratura finale immediata, senza zoom né disegno animato. Prove native di Brasile e Giappone catturate per l'anteprima; sagome offline verificate anche per Singapore, Fiji, Russia e Guyana francese. Controllo completo `bash tool/check.sh` superato con 462 test Flutter, analisi statica pulita e controlli Node/Python verdi. Dopo una rifinitura per il ritorno dal background su una stazione senza posizione, ripetuti analisi e 34 test mirati dell’atlante/mappa, tutti verdi. Anteprima GIF nativa di 10,6 secondi disponibile nel workspace, fuori dal repository.
 - Prossimo passo: giudizio di Davide sul movimento e collaudo della fluidità su telefono. Cartolina, foto e collezione restano nella fase successiva. Davide ha approvato l’anteprima e richiesto il merge in `develop`.
+
+## Stream che cade a metà ascolto — 27 dicembre 2026
+
+- `just_audio` toglie gli errori da `playerStateStream`: il servizio ora li legge da `playbackEventStream`, quindi arrivano allo stato della radio.
+- Se lo stream cade mentre suona, la stazione si ricollega subito. Alla terza caduta senza un minuto di ascolto regolare (`breakWindow`) si ferma e mostra «Riprova». Se cade mentre è in pausa si chiude, senza ripartire da sola.
+- La notifica non esce più dal primo piano a ogni errore, ma solo quando la radio si ferma davvero: rientrarci dal background può essere vietato da Android.
+- **Da provare sul telefono:** radio accesa, schermo spento, modalità aereo per 15 secondi, poi rete di nuovo attiva. La radio deve ripartire, oppure fermarsi con «Riprova»; nel logcat non deve comparire `ForegroundServiceStartNotAllowedException`.

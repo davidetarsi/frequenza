@@ -139,6 +139,7 @@ const fastFlights = FlightTiming(
   signalLostPause: Duration(milliseconds: 10),
   stallTimeout: Duration(milliseconds: 100),
   pauseTimeout: Duration(milliseconds: 100),
+  breakWindow: Duration(milliseconds: 300),
 );
 
 Future<void> wait(int milliseconds) =>
@@ -254,6 +255,69 @@ void main() {
 
       expect(audioService.played, [testStation]);
       expect(container.read(radioControllerProvider), isOff);
+    });
+
+    group('a stream that breaks', () {
+      setUp(() async {
+        repository.stationToReturn = testStation;
+        await controller.tuneRandom();
+      });
+
+      test('reconnects at once', () async {
+        final trips = container.read(radioControllerProvider).trips;
+
+        audioService.emitStatus(PlaybackStatus.error);
+        await pumpEventQueue();
+        expect(container.read(radioControllerProvider), isA<Flying>());
+        await wait(90);
+
+        final state = container.read(radioControllerProvider);
+        expect(audioService.played, [testStation, testStation]);
+        expect(state, isOnAir(OnAirPlayback.playing));
+        expect(state.trips, trips, reason: 'a reconnect is not a new trip');
+        expect(audioService.stops, 0);
+      });
+
+      test('stays broken once it keeps breaking', () async {
+        for (var i = 0; i < 3; i++) {
+          audioService.emitStatus(PlaybackStatus.error);
+          await wait(90);
+        }
+
+        expect(audioService.played, hasLength(3));
+        expect(audioService.stops, 1);
+        expect(
+          container.read(radioControllerProvider),
+          isOnAir(OnAirPlayback.broken),
+        );
+      });
+
+      test('reconnects again after playing for a while', () async {
+        for (var i = 0; i < 3; i++) {
+          audioService.emitStatus(PlaybackStatus.error);
+          await wait(400);
+        }
+
+        expect(audioService.played, hasLength(4));
+        expect(
+          container.read(radioControllerProvider),
+          isOnAir(OnAirPlayback.playing),
+        );
+      });
+
+      test('while paused closes instead of playing again', () async {
+        await controller.pause();
+        await pumpEventQueue();
+
+        audioService.emitStatus(PlaybackStatus.error);
+        await wait(90);
+
+        expect(audioService.played, [testStation]);
+        expect(
+          container.read(radioControllerProvider),
+          isOnAir(OnAirPlayback.ended),
+        );
+      });
     });
 
     test('tuneRandom fetches station and starts playback', () async {

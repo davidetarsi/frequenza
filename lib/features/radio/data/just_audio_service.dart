@@ -107,13 +107,15 @@ class JustAudioService implements RadioAudioService {
   void _subscribeToPlayerState() {
     _subscriptions.add(
       _player.playerStateStream.listen(
-        (state) {
-          final status = _mapPlayerState(state);
-          _updateStatus(status);
-        },
-        onError: (Object error) {
-          _updateStatus(PlaybackStatus.error);
-        },
+        (state) => _updateStatus(_mapPlayerState(state)),
+      ),
+    );
+    // just_audio drops the errors from playerStateStream: a stream that
+    // breaks is reported only here.
+    _subscriptions.add(
+      _player.playbackEventStream.listen(
+        (_) {},
+        onError: (Object _) => _updateStatus(PlaybackStatus.error),
       ),
     );
   }
