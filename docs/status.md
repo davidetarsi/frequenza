@@ -513,6 +513,6 @@ Branch `feat/informazioni-e-vite`, sopra `feat/suono-sintonia`.
 ## Stream che cade a metà ascolto — 27 dicembre 2026
 
 - `just_audio` toglie gli errori da `playerStateStream`: il servizio ora li legge da `playbackEventStream`, quindi arrivano allo stato della radio.
-- Se lo stream cade mentre suona, la stazione si ricollega subito. Alla terza caduta senza un minuto di ascolto regolare (`breakWindow`) si ferma e mostra «Riprova». Se cade mentre è in pausa si chiude, senza ripartire da sola.
+- Se lo stream cade mentre suona, la stazione si ricollega subito. Alla terza caduta senza un minuto di fila in onda (`breakWindow`, contato da quando la stazione riparte) si ferma e mostra «Riprova». Se cade mentre è in pausa si chiude, senza ripartire da sola.
 - La notifica non esce più dal primo piano a ogni errore, ma solo quando la radio si ferma davvero: rientrarci dal background può essere vietato da Android.
 - **Da provare sul telefono:** radio accesa, schermo spento, modalità aereo per 15 secondi, poi rete di nuovo attiva. La radio deve ripartire, oppure fermarsi con «Riprova»; nel logcat non deve comparire `ForegroundServiceStartNotAllowedException`.

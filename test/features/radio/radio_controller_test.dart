@@ -305,6 +305,52 @@ void main() {
         );
       });
 
+      test('counts the breaks from zero after the listener retries', () async {
+        for (var i = 0; i < 3; i++) {
+          audioService.emitStatus(PlaybackStatus.error);
+          await wait(90);
+        }
+        await controller.play();
+        audioService.emitStatus(PlaybackStatus.error);
+        await wait(90);
+
+        expect(audioService.played, hasLength(5));
+        expect(
+          container.read(radioControllerProvider),
+          isOnAir(OnAirPlayback.playing),
+        );
+      });
+
+      test('the time spent reconnecting is not listening', () async {
+        final slow = ProviderContainer(
+          overrides: [
+            radioRepositoryProvider.overrideWithValue(repository),
+            radioAudioServiceProvider.overrideWithValue(audioService),
+            flightTimingProvider.overrideWithValue(
+              const FlightTiming(
+                minimum: Duration(milliseconds: 250),
+                breakWindow: Duration(milliseconds: 300),
+              ),
+            ),
+          ],
+        );
+        addTearDown(slow.dispose);
+        container.dispose();
+        slow.listen(radioControllerProvider, (_, _) {});
+        await slow.read(radioControllerProvider.notifier).tuneRandom();
+
+        // 250 ms of flight and 150 of music: never a whole window.
+        for (var i = 0; i < 3; i++) {
+          audioService.emitStatus(PlaybackStatus.error);
+          await wait(400);
+        }
+
+        expect(
+          slow.read(radioControllerProvider),
+          isOnAir(OnAirPlayback.broken),
+        );
+      });
+
       test('while paused closes instead of playing again', () async {
         await controller.pause();
         await pumpEventQueue();

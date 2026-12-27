@@ -151,7 +151,6 @@ class RadioController extends _$RadioController {
     final timing = ref.read(flightTimingProvider);
     _breaks++;
     _breakWindow?.cancel();
-    _breakWindow = Timer(timing.breakWindow, () => _breaks = 0);
     if (_breaks > timing.autoRetries) {
       unawaited(_audioService.stop());
     } else {
@@ -285,6 +284,13 @@ class RadioController extends _$RadioController {
         trackTitle: _trackTitle,
       ),
     );
+    // From here, not from the break: reconnecting is not listening.
+    _breakWindow?.cancel();
+    if (_breaks == 0) return;
+    _breakWindow = Timer(
+      ref.read(flightTimingProvider).breakWindow,
+      () => _breaks = 0,
+    );
   }
 
   /// Resumes the station on air; once its stream has closed (a long pause,
@@ -292,6 +298,7 @@ class RadioController extends _$RadioController {
   Future<void> play() async {
     final session = state;
     if (session is! OnAir) return;
+    if (session.playback == OnAirPlayback.broken) _breaks = 0;
     return switch (session.playback) {
       OnAirPlayback.ended ||
       OnAirPlayback.broken => _reconnect(session.station),
