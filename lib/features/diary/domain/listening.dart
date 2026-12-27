@@ -114,8 +114,9 @@ final class FinishListen extends ListenWrite {
 /// A listen is written from five seconds on.
 const minimumListenSeconds = 5;
 
-/// How long a stall on the same station may last without ending the listen.
-const stallGrace = Duration(seconds: 30);
+/// How long a stall on the same station may last without ending the listen:
+/// more than the longest automatic reconnection.
+const stallGrace = Duration(seconds: 90);
 
 typedef ListenStep = ({Listening state, List<ListenWrite> writes});
 

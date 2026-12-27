@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frequenza/features/diary/domain/listening.dart';
+import 'package:frequenza/features/radio/application/flight_timing.dart';
 import 'package:frequenza/features/radio/domain/journey.dart';
 import 'package:frequenza/features/radio/domain/radio_session.dart';
 
@@ -139,15 +140,28 @@ void main() {
       ]);
     });
 
-    test('longer than thirty seconds ends the listen where it began', () {
+    test('outlasts the longest automatic reconnection', () {
+      const timing = FlightTiming();
+      final longest =
+          timing.stallTimeout + timing.reconnectWindow + timing.attemptTimeout;
       tracker.observe(playing, s(0));
       tracker.tick(s(30));
       tracker.observe(buffering, s(40));
-      expect(tracker.tick(s(70)), isEmpty);
-      expect(tracker.tick(s(71)), [FinishListen(paris, seconds: 40)]);
-      expect(tracker.observe(playing, s(80)), isEmpty);
-      expect(tracker.tick(s(110)), [
-        StartListen(paris, since: s(80), seconds: 30),
+      tracker.observe(reconnecting, s(50));
+      expect(tracker.tick(s(40) + longest), isEmpty);
+      expect(tracker.observe(playing, s(40) + longest), isEmpty);
+      expect(tracker.tick(s(60) + longest), [const UpdateListen(60)]);
+    });
+
+    test('longer than the grace ends the listen where it began', () {
+      tracker.observe(playing, s(0));
+      tracker.tick(s(30));
+      tracker.observe(buffering, s(40));
+      expect(tracker.tick(s(130)), isEmpty);
+      expect(tracker.tick(s(131)), [FinishListen(paris, seconds: 40)]);
+      expect(tracker.observe(playing, s(140)), isEmpty);
+      expect(tracker.tick(s(170)), [
+        StartListen(paris, since: s(140), seconds: 30),
       ]);
     });
 
