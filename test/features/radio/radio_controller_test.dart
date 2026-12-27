@@ -337,6 +337,26 @@ void main() {
         );
       });
 
+      test('counts the breaks from zero after back retries a lost '
+          'signal', () async {
+        audioService.emitStatus(PlaybackStatus.error);
+        await wait(90);
+        audioService.autoPlay = false;
+        audioService.emitStatus(PlaybackStatus.error);
+        await wait(1500);
+        expect(container.read(radioControllerProvider), isA<Failed>());
+
+        audioService.autoPlay = true;
+        await controller.tuneBack();
+        audioService.emitStatus(PlaybackStatus.error);
+        await wait(90);
+
+        expect(
+          container.read(radioControllerProvider),
+          isOnAir(OnAirPlayback.playing),
+        );
+      });
+
       test('the time spent reconnecting is not listening', () async {
         final slow = ProviderContainer(
           overrides: [

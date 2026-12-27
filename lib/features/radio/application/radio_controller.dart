@@ -31,7 +31,8 @@ class RadioController extends _$RadioController {
   /// stream, and with it the notification.
   Timer? _pause;
 
-  /// The breaks of the station on air, forgotten once it plays for a while.
+  /// The breaks of the station on air, forgotten once it plays for a while
+  /// or the listener starts a flight.
   int _breaks = 0;
   Timer? _breakWindow;
 
@@ -142,7 +143,7 @@ class RadioController extends _$RadioController {
           now.station != station) {
         return;
       }
-      unawaited(_reconnect(station));
+      unawaited(_reconnect(station, automatic: true));
     });
   }
 
@@ -154,15 +155,17 @@ class RadioController extends _$RadioController {
     if (_breaks > timing.autoRetries) {
       unawaited(_audioService.stop());
     } else {
-      unawaited(_reconnect(before.station));
+      unawaited(_reconnect(before.station, automatic: true));
     }
   }
 
-  Future<void> _reconnect(RadioStation station) => _fly(
-    () async => station,
-    retries: ref.read(flightTimingProvider).autoRetries,
-    kind: FlightKind.reconnect,
-  );
+  Future<void> _reconnect(RadioStation station, {bool automatic = false}) =>
+      _fly(
+        () async => station,
+        retries: ref.read(flightTimingProvider).autoRetries,
+        kind: FlightKind.reconnect,
+        automatic: automatic,
+      );
 
   void _watchPause() {
     _pause?.cancel();
@@ -186,12 +189,13 @@ class RadioController extends _$RadioController {
     required int retries,
     FlightKind kind = FlightKind.forward,
     RadioStation? target,
+    bool automatic = false,
   }) async {
     final token = Object();
     _currentTuneToken = token;
     _stall?.cancel();
     _pause?.cancel();
-    if (kind != FlightKind.reconnect) _breaks = 0;
+    if (!automatic) _breaks = 0;
     bool current() => _currentTuneToken == token;
     final timing = ref.read(flightTimingProvider);
 
@@ -298,7 +302,6 @@ class RadioController extends _$RadioController {
   Future<void> play() async {
     final session = state;
     if (session is! OnAir) return;
-    if (session.playback == OnAirPlayback.broken) _breaks = 0;
     return switch (session.playback) {
       OnAirPlayback.ended ||
       OnAirPlayback.broken => _reconnect(session.station),
@@ -315,8 +318,6 @@ class RadioController extends _$RadioController {
     _currentTuneToken = token;
     _stall?.cancel();
     _pause?.cancel();
-    _breakWindow?.cancel();
-    _breaks = 0;
     await _audioService.stopTuningSound();
     if (_currentTuneToken != token) return;
     await _audioService.stop();
