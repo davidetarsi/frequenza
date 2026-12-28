@@ -40,7 +40,7 @@ class RadioAudioHandler extends BaseAudioHandler implements RadioMediaSession {
   late final StreamSubscription<PlaybackEvent> _events;
   final _commands = StreamController<RadioMediaCommand>.broadcast();
   PlaybackEvent? _event;
-  bool _flying = false, _saved = false;
+  bool _flying = false, _reconnecting = false, _saved = false;
   Future<void> Function()? _stopRadio;
 
   /// The service stays in the foreground while paused, so the radio can
@@ -125,14 +125,26 @@ class RadioAudioHandler extends BaseAudioHandler implements RadioMediaSession {
           ),
         ],
         androidCompactActionIndices: const [0, 1, 2],
-        processingState: _flying
-            ? AudioProcessingState.loading
-            : _processingStates[processing]!,
+        processingState: _shownState(processing, playing: playing),
         playing: playing,
         updatePosition: event?.updatePosition ?? Duration.zero,
         bufferedPosition: event?.bufferedPosition ?? Duration.zero,
       ),
     );
+  }
+
+  /// Android replaces pause with a spinner while loading or buffering: a
+  /// stall or a reconnection is shown as ready, so it can be paused.
+  AudioProcessingState _shownState(
+    ProcessingState processing, {
+    required bool playing,
+  }) {
+    if (_reconnecting) return AudioProcessingState.ready;
+    if (_flying) return AudioProcessingState.loading;
+    if (playing && processing == ProcessingState.buffering) {
+      return AudioProcessingState.ready;
+    }
+    return _processingStates[processing]!;
   }
 
   @override
@@ -142,8 +154,13 @@ class RadioAudioHandler extends BaseAudioHandler implements RadioMediaSession {
   Stream<RadioMediaCommand> get commands => _commands.stream;
 
   @override
-  void showControls({required bool flying, required bool saved}) {
+  void showControls({
+    required bool flying,
+    required bool saved,
+    bool reconnecting = false,
+  }) {
     _flying = flying;
+    _reconnecting = reconnecting;
     _saved = saved;
     _republish();
   }
@@ -214,6 +231,7 @@ class RadioAudioHandler extends BaseAudioHandler implements RadioMediaSession {
 
   @override
   Future<void> pause() async {
+    if (_reconnecting) return stop();
     if (!_flying) await player.pause();
   }
 
@@ -225,7 +243,7 @@ class RadioAudioHandler extends BaseAudioHandler implements RadioMediaSession {
     } else {
       await stopRadio();
     }
-    _flying = false;
+    _flying = _reconnecting = false;
     // Explicit idle also closes a flight notification and does not depend on
     // a later player event arriving before Android disposes the service.
     _show(PlaybackState(processingState: AudioProcessingState.idle));

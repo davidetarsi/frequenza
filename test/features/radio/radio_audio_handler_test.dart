@@ -82,15 +82,29 @@ void main() {
     expect(playPause(state), MediaControl.play);
   });
 
-  test('maps buffering and idle', () async {
-    expect(
-      (await emit(ProcessingState.buffering, playing: true)).processingState,
-      AudioProcessingState.buffering,
-    );
+  test('an idle player is shown as idle', () async {
     expect(
       (await emit(ProcessingState.idle, playing: false)).processingState,
       AudioProcessingState.idle,
     );
+  });
+
+  // Android replaces pause with a spinner while buffering or loading.
+  test('pause stays available while the station stalls', () async {
+    final state = await emit(ProcessingState.buffering, playing: true);
+    expect(state.processingState, AudioProcessingState.ready);
+    expect(state.playing, isTrue);
+    expect(playPause(state), MediaControl.pause);
+  });
+
+  test('pause stays available during a reconnection', () async {
+    handler.showControls(flying: true, reconnecting: true, saved: false);
+    for (final player in [ProcessingState.idle, ProcessingState.loading]) {
+      final state = await emit(player, playing: false);
+      expect(state.processingState, AudioProcessingState.ready);
+      expect(state.playing, isTrue);
+      expect(playPause(state), MediaControl.pause);
+    }
   });
 
   test('play returns without waiting for live playback', () async {
@@ -227,6 +241,20 @@ void main() {
     expect(commands, isEmpty);
     expect(player.pauses, 0);
     expect(player.plays, 0);
+  });
+
+  test('pause gives up a reconnection', () async {
+    var stops = 0;
+    handler.setStopHandler(() async => stops++);
+    handler.showControls(flying: true, reconnecting: true, saved: false);
+
+    await handler.pause();
+
+    expect(stops, 1);
+    expect(
+      handler.playbackState.value.processingState,
+      AudioProcessingState.idle,
+    );
   });
 
   test('after the flight an idle player closes the notification', () async {

@@ -62,6 +62,23 @@ void main() {
     expect(display.knobKey, LocaleKeys.tuning);
   });
 
+  test('a reconnection that takes long lets the listener tune away', () {
+    RadioDisplay reconnecting({int attempt = 0, bool signalLost = false}) =>
+        RadioDisplay.of(
+          RadioSession.flying(
+            const Journey(),
+            kind: FlightKind.reconnect,
+            attempt: attempt,
+            signalLost: signalLost,
+          ),
+        );
+
+    expect(reconnecting().knobEnabled, isFalse);
+    expect(reconnecting(signalLost: true).knobEnabled, isTrue);
+    expect(reconnecting(attempt: 1).knobEnabled, isTrue);
+    expect(reconnecting(attempt: 1).knobKey, LocaleKeys.tune);
+  });
+
   test('on air shows the station and its controls', () {
     final display = RadioDisplay.of(onAir(OnAirPlayback.playing));
     expect(display.title, Verbatim(paris.name));

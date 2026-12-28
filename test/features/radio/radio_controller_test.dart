@@ -151,6 +151,7 @@ const fastFlights = FlightTiming(
   stallTimeout: Duration(milliseconds: 100),
   pauseTimeout: Duration(milliseconds: 100),
   breakWindow: Duration(milliseconds: 300),
+  reconnectWindow: Duration(milliseconds: 500),
 );
 
 Future<void> wait(int milliseconds) =>
@@ -287,6 +288,67 @@ void main() {
         expect(state, isOnAir(OnAirPlayback.playing));
         expect(state.trips, trips, reason: 'a reconnect is not a new trip');
         expect(audioService.stops, 0);
+      });
+
+      test('keeps trying the same station until the network is back', () async {
+        audioService.loadError = Exception('offline');
+        audioService.emitStatus(PlaybackStatus.error);
+        await wait(250);
+        expect(container.read(radioControllerProvider), isA<Flying>());
+        expect(audioService.played.length, greaterThan(4));
+
+        audioService.loadError = null;
+        await wait(250);
+
+        expect(audioService.played.toSet(), {testStation});
+        expect(repository.randomCalls, 1);
+        expect(
+          container.read(radioControllerProvider),
+          isOnAir(OnAirPlayback.playing),
+        );
+      });
+
+      test('a long wait for the network is silent', () async {
+        audioService.loadError = Exception('offline');
+        audioService.emitStatus(PlaybackStatus.error);
+        await wait(5);
+        expect(audioService.tuningSoundActive, isTrue);
+        await wait(245);
+
+        expect(container.read(radioControllerProvider), isA<Flying>());
+        expect(audioService.tuningSoundActive, isFalse);
+      });
+
+      test('gives up when the network stays away', () async {
+        audioService.loadError = Exception('offline');
+        audioService.emitStatus(PlaybackStatus.error);
+        await wait(700);
+
+        final tries = audioService.played.length;
+        expect(container.read(radioControllerProvider), isA<Failed>());
+        expect(audioService.tuningSoundActive, isFalse);
+        await wait(300);
+        expect(audioService.played, hasLength(tries));
+      });
+
+      test('another station ends the reconnection', () async {
+        const other = RadioStation(
+          id: 'station-2',
+          name: 'Second Radio',
+          streamUrl: 'https://stream.test/second.mp3',
+          country: 'France',
+          countryCode: 'FR',
+        );
+        audioService.loadError = Exception('offline');
+        audioService.emitStatus(PlaybackStatus.error);
+        await wait(150);
+        audioService.loadError = null;
+        repository.stationToReturn = other;
+        await controller.tuneRandom();
+        await wait(400);
+
+        expect(container.read(radioControllerProvider).station, other);
+        expect(audioService.played.last, other);
       });
 
       test('stays broken once it keeps breaking', () async {

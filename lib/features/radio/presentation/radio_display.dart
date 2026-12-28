@@ -3,6 +3,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import '../../journey/domain/travel_leg.dart';
 import '../../../l10n/locale_keys.g.dart';
 import '../domain/flight_failure.dart';
+import '../domain/journey.dart';
 import '../domain/radio_session.dart';
 import '../domain/radio_station.dart';
 import '../domain/track_title.dart';
@@ -61,11 +62,11 @@ class RadioDisplay with _$RadioDisplay {
       ),
       country: const Verbatim(''),
       statusKey: LocaleKeys.searching,
-      knobKey: LocaleKeys.tuning,
+      knobKey: _canTuneAway(session) ? LocaleKeys.tune : LocaleKeys.tuning,
       phase: signalLost ? FlightPhase.signalLost : FlightPhase.flying,
       busy: true,
       flying: !signalLost,
-      knobEnabled: false,
+      knobEnabled: _canTuneAway(session),
       nextStopPending: true,
     ),
     OnAir(:final journey, :final station, :final playback, :final trackTitle) =>
@@ -112,6 +113,12 @@ class RadioDisplay with _$RadioDisplay {
       phase: FlightPhase.signalLost,
     ),
   };
+
+  /// A reconnection may take a minute: once the first try fails, the knob
+  /// lets the listener choose another station.
+  static bool _canTuneAway(Flying flight) =>
+      flight.kind == FlightKind.reconnect &&
+      (flight.signalLost || flight.attempt > 0);
 
   /// The song as the radio writes it.
   String? get song => track?.display;

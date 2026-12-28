@@ -6,7 +6,7 @@ part of 'radio_notification.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$radioNotificationHash() => r'23c916665ef40163d9cdfdccc77d02bff54cce38';
+String _$radioNotificationHash() => r'7d2d9d61b72f06d03361cd5ff42976085c99b1a5';
 
 /// Joins the notification to the app: its keys drive the radio and the
 /// favorites, and its heart follows what the app shows.
