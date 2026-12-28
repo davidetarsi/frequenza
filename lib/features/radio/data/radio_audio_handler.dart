@@ -125,14 +125,26 @@ class RadioAudioHandler extends BaseAudioHandler implements RadioMediaSession {
           ),
         ],
         androidCompactActionIndices: const [0, 1, 2],
-        processingState: _flying
-            ? AudioProcessingState.loading
-            : _processingStates[processing]!,
+        processingState: _shownState(processing, playing: playing),
         playing: playing,
         updatePosition: event?.updatePosition ?? Duration.zero,
         bufferedPosition: event?.bufferedPosition ?? Duration.zero,
       ),
     );
+  }
+
+  /// Android replaces pause with a spinner while loading or buffering: a
+  /// stall or a reconnection is shown as ready, so it can be paused.
+  AudioProcessingState _shownState(
+    ProcessingState processing, {
+    required bool playing,
+  }) {
+    if (_reconnecting) return AudioProcessingState.ready;
+    if (_flying) return AudioProcessingState.loading;
+    if (playing && processing == ProcessingState.buffering) {
+      return AudioProcessingState.ready;
+    }
+    return _processingStates[processing]!;
   }
 
   @override
