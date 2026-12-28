@@ -57,6 +57,9 @@ class CallAudio {
   bool _headsetUsed = false;
   Future<void> _settled = Future.value();
 
+  /// Call mode from before an interruption does not count for its end.
+  void interruptionBegins() => _headsetUsed = _headsetOpen;
+
   /// Completes once the call is over, or after [longestWait]: true when
   /// Bluetooth headphones were in call mode.
   Future<bool> released() async {

@@ -63,6 +63,11 @@ class ManualCallAudio extends Fake implements CallAudio {
     return headset;
   }
 
+  int interruptions = 0;
+
+  @override
+  void interruptionBegins() => interruptions++;
+
   @override
   Future<void> musicBack() => music.future;
 
@@ -177,6 +182,23 @@ void main() {
     );
     expect(player.volumes.last, 1);
     expect(player.volumes, orderedEquals([...player.volumes]..sort()));
+  });
+
+  test('two messages in a row are one interruption', () async {
+    await interruption(begin: true);
+    await interruption(begin: false);
+    await interruption(begin: true);
+    expect(call.interruptions, 1);
+  });
+
+  test('a notification while the volume waits keeps it low', () async {
+    call.headset = true;
+    await interruption(begin: true);
+    await interruption(begin: false);
+    await callAudioEnds();
+    await interruption(begin: true, type: AudioInterruptionType.duck);
+    await interruption(begin: false, type: AudioInterruptionType.duck);
+    expect(player.volumes.last, JustAudioService.callFadeStart);
   });
 
   test('without headphones in call mode the volume stays full', () async {

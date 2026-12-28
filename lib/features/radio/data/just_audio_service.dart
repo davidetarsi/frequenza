@@ -62,14 +62,11 @@ class JustAudioService implements RadioAudioService {
   PlaybackStatus _currentStatus = PlaybackStatus.idle;
   bool _muted = false, _ducked = false;
 
-  /// The landing fade in progress; a new flight cancels it.
+  /// The rise in progress, at [_level]; a new flight cancels it.
   Object? _fade;
+  double _level = 1;
 
-  double get _volume => _muted
-      ? 0
-      : _ducked
-      ? 0.2
-      : 1;
+  double get _volume => _muted ? 0 : (_ducked ? 0.2 : 1) * _level;
 
   @override
   Stream<PlaybackStatus> get playbackStatusStream => _statusController.stream;
@@ -122,6 +119,7 @@ class JustAudioService implements RadioAudioService {
       case AudioInterruptionType.pause:
       case AudioInterruptionType.unknown:
         if (event.begin) {
+          if (!_interrupted) _callAudio?.interruptionBegins();
           final resumable = _interrupted || _player.playing;
           _systemPause();
           _interrupted = resumable;
@@ -294,7 +292,8 @@ class JustAudioService implements RadioAudioService {
 
   Future<void> _fadeTo(Object fade, double level) async {
     if (_fade != fade || _disposed) return;
-    await _player.setVolume(_volume * level);
+    _level = level;
+    await _player.setVolume(_volume);
   }
 
   @override

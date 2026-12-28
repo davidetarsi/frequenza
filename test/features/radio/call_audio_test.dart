@@ -124,6 +124,32 @@ void main() {
     });
   });
 
+  test('forgets a call from before the interruption', () {
+    withCallAudio((async) {
+      headset
+        ..add(true)
+        ..add(false);
+      async.elapse(CallAudio.settle);
+      audio.interruptionBegins();
+      bool? used;
+      unawaited(audio.released().then((value) => used = value));
+      async.flushMicrotasks();
+      expect(used, isFalse);
+    });
+  });
+
+  test('remembers headphones already in call mode as it begins', () {
+    withCallAudio((async) {
+      headset.add(true);
+      audio.interruptionBegins();
+      headset.add(false);
+      bool? used;
+      unawaited(audio.released().then((value) => used = value));
+      async.elapse(CallAudio.settle);
+      expect(used, isTrue);
+    });
+  });
+
   test('music is back only when it leaves the call channel', () {
     withCallAudio((async) {
       onCallRoute = true;
