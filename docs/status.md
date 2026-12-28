@@ -536,3 +536,6 @@ Branch `feat/informazioni-e-vite`, sopra `feat/suono-sintonia`.
 - Il player nasce con `handleInterruptions: false` (`JustAudioService.createPlayer`) e la ripartenza è di `JustAudioService`: aspetta `CallAudio.released()`, cioè canale Bluetooth delle chiamate chiuso e telefono fuori dalla chiamata, più 0,5 secondi; al massimo 5 secondi. Senza chiamata riparte subito.
 - Play, pausa, stop o un'altra stazione durante l'attesa annullano la ripartenza automatica.
 - **Da provare sul telefono con cuffie Bluetooth:** vocale registrato mentre la radio suona, due vocali di fila, telefonata.
+
+- Prova di Davide sul telefono: dopo 1-2 secondi la radio tornava, ma con un istante di audio da telefonata. Ora, solo se le cuffie Bluetooth erano in modalità chiamata, riparte al 10% del volume e sale in 1,5 secondi.
+- La salita comincia quando il sistema manda di nuovo la musica sul canale della musica (`musicOnCallRoute`, da Android 13; al massimo 5 secondi). Prima di Android 13 valgono il canale delle chiamate chiuso e la durata della dissolvenza. Il cambio interno alle cuffie non è leggibile: lo copre la dissolvenza. **Da riprovare sul telefono.**
