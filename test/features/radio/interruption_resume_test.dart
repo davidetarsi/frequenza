@@ -9,7 +9,11 @@ import 'package:just_audio/just_audio.dart';
 /// A player that remembers whether it plays.
 class SwitchPlayer extends Fake implements AudioPlayer {
   final states = StreamController<PlayerState>.broadcast();
+  final volumes = <double>[];
   int plays = 0;
+
+  @override
+  Future<void> setVolume(double volume) async => volumes.add(volume);
 
   @override
   bool playing = false;
@@ -50,9 +54,22 @@ class SwitchPlayer extends Fake implements AudioPlayer {
 /// Call audio that ends when the test says so.
 class ManualCallAudio extends Fake implements CallAudio {
   var end = Completer<void>();
+  bool headset = false;
+  final music = Completer<void>();
 
   @override
-  Future<void> released() => end.future;
+  Future<bool> released() async {
+    await end.future;
+    return headset;
+  }
+
+  int interruptions = 0;
+
+  @override
+  void interruptionBegins() => interruptions++;
+
+  @override
+  Future<void> musicBack() => music.future;
 
   @override
   Future<void> dispose() async {}
@@ -148,6 +165,48 @@ void main() {
     await pumpEventQueue();
     await callAudioEnds();
     expect(player.plays, 1);
+  });
+
+  test('after headphones in call mode the volume waits, then rises', () async {
+    call.headset = true;
+    await interruption(begin: true);
+    await interruption(begin: false);
+    await callAudioEnds();
+    expect(player.playing, isTrue);
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(player.volumes, [JustAudioService.callFadeStart]);
+
+    call.music.complete();
+    await Future<void>.delayed(
+      JustAudioService.callFade + const Duration(milliseconds: 500),
+    );
+    expect(player.volumes.last, 1);
+    expect(player.volumes, orderedEquals([...player.volumes]..sort()));
+  });
+
+  test('two messages in a row are one interruption', () async {
+    await interruption(begin: true);
+    await interruption(begin: false);
+    await interruption(begin: true);
+    expect(call.interruptions, 1);
+  });
+
+  test('a notification while the volume waits keeps it low', () async {
+    call.headset = true;
+    await interruption(begin: true);
+    await interruption(begin: false);
+    await callAudioEnds();
+    await interruption(begin: true, type: AudioInterruptionType.duck);
+    await interruption(begin: false, type: AudioInterruptionType.duck);
+    expect(player.volumes.last, JustAudioService.callFadeStart);
+  });
+
+  test('without headphones in call mode the volume stays full', () async {
+    await interruption(begin: true);
+    await interruption(begin: false);
+    await callAudioEnds();
+    expect(player.playing, isTrue);
+    expect(player.volumes, isEmpty);
   });
 
   test('audio taken for good by another app does not come back', () async {

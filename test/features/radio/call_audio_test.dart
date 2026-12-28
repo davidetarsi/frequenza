@@ -7,17 +7,23 @@ import 'package:frequenza/features/radio/data/call_audio.dart';
 void main() {
   late StreamController<bool> headset;
   late bool inCall;
+  late bool onCallRoute;
   late CallAudio audio;
 
   setUp(() {
     headset = StreamController<bool>.broadcast(sync: true);
     inCall = false;
+    onCallRoute = false;
   });
 
   /// Runs [body] with a [CallAudio] born inside the simulated time.
   void withCallAudio(void Function(FakeAsync async) body) {
     fakeAsync((async) {
-      audio = CallAudio(headset: headset.stream, inCall: () async => inCall);
+      audio = CallAudio(
+        headset: headset.stream,
+        inCall: () async => inCall,
+        onCallRoute: () async => onCallRoute,
+      );
       body(async);
       unawaited(audio.dispose());
     });
@@ -89,8 +95,81 @@ void main() {
       audio = CallAudio(
         headset: headset.stream,
         inCall: () async => throw StateError('No answer'),
+        onCallRoute: () async => throw StateError('No answer'),
       );
       expect(ask(async)(), isTrue);
+    });
+  });
+
+  test('tells whether headphones were in call mode, once', () {
+    withCallAudio((async) {
+      final answers = <bool>[];
+      void ask() {
+        unawaited(audio.released().then(answers.add));
+        async.elapse(CallAudio.settle);
+      }
+
+      inCall = true;
+      ask();
+      inCall = false;
+      async.elapse(CallAudio.checkEvery);
+      expect(answers, [false]);
+
+      headset
+        ..add(true)
+        ..add(false);
+      ask();
+      ask();
+      expect(answers, [false, true, false]);
+    });
+  });
+
+  test('forgets a call from before the interruption', () {
+    withCallAudio((async) {
+      headset
+        ..add(true)
+        ..add(false);
+      async.elapse(CallAudio.settle);
+      audio.interruptionBegins();
+      bool? used;
+      unawaited(audio.released().then((value) => used = value));
+      async.flushMicrotasks();
+      expect(used, isFalse);
+    });
+  });
+
+  test('remembers headphones already in call mode as it begins', () {
+    withCallAudio((async) {
+      headset.add(true);
+      audio.interruptionBegins();
+      headset.add(false);
+      bool? used;
+      unawaited(audio.released().then((value) => used = value));
+      async.elapse(CallAudio.settle);
+      expect(used, isTrue);
+    });
+  });
+
+  test('music is back only when it leaves the call channel', () {
+    withCallAudio((async) {
+      onCallRoute = true;
+      var back = false;
+      unawaited(audio.musicBack().then((_) => back = true));
+      async.elapse(const Duration(seconds: 1));
+      expect(back, isFalse);
+      onCallRoute = false;
+      async.elapse(CallAudio.checkEvery);
+      expect(back, isTrue);
+    });
+  });
+
+  test('a route stuck on the call channel does not hold forever', () {
+    withCallAudio((async) {
+      onCallRoute = true;
+      var back = false;
+      unawaited(audio.musicBack().then((_) => back = true));
+      async.elapse(CallAudio.longestWait);
+      expect(back, isTrue);
     });
   });
 }

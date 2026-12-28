@@ -38,6 +38,12 @@ class JustAudioService implements RadioAudioService {
   /// The station rises while the static fades out on the native side.
   static const landingFade = Duration(milliseconds: 400);
   static const landingSteps = 8;
+
+  /// After a call the radio comes back softly: headphones may still sound
+  /// like a phone for a moment.
+  static const callFade = Duration(milliseconds: 1500);
+  static const callFadeSteps = 15;
+  static const callFadeStart = 0.1;
   final AudioPlayer _player;
   final RadioMediaSession? _mediaSession;
   final CallAudio? _callAudio;
@@ -56,14 +62,11 @@ class JustAudioService implements RadioAudioService {
   PlaybackStatus _currentStatus = PlaybackStatus.idle;
   bool _muted = false, _ducked = false;
 
-  /// The landing fade in progress; a new flight cancels it.
+  /// The rise in progress, at [_level]; a new flight cancels it.
   Object? _fade;
+  double _level = 1;
 
-  double get _volume => _muted
-      ? 0
-      : _ducked
-      ? 0.2
-      : 1;
+  double get _volume => _muted ? 0 : (_ducked ? 0.2 : 1) * _level;
 
   @override
   Stream<PlaybackStatus> get playbackStatusStream => _statusController.stream;
@@ -116,6 +119,7 @@ class JustAudioService implements RadioAudioService {
       case AudioInterruptionType.pause:
       case AudioInterruptionType.unknown:
         if (event.begin) {
+          if (!_interrupted) _callAudio?.interruptionBegins();
           final resumable = _interrupted || _player.playing;
           _systemPause();
           _interrupted = resumable;
@@ -131,10 +135,27 @@ class JustAudioService implements RadioAudioService {
     if (!_interrupted) return;
     final resume = Object();
     _resume = resume;
-    await _callAudio?.released();
+    final headset = await _callAudio?.released() ?? false;
     if (_resume != resume || _disposed) return;
     _forgetInterruption();
+    if (headset) unawaited(_riseAfterCall());
     _startPlayback();
+  }
+
+  /// Low until music is back on its own channel, then up over [callFade].
+  Future<void> _riseAfterCall() async {
+    final fade = Object();
+    _fade = fade;
+    await _fadeTo(fade, callFadeStart);
+    await _callAudio?.musicBack();
+    for (var step = 1; step <= callFadeSteps; step++) {
+      await Future<void>.delayed(callFade ~/ callFadeSteps);
+      final progress = step / callFadeSteps;
+      await _fadeTo(
+        fade,
+        callFadeStart + (1 - callFadeStart) * progress * progress,
+      );
+    }
   }
 
   /// Whoever plays, pauses or stops in the meantime has decided.
@@ -258,20 +279,21 @@ class JustAudioService implements RadioAudioService {
     final fade = Object();
     _fade = fade;
     _mediaSession?.showStation(station);
-    await _fadeStep(fade, 1);
+    await _fadeTo(fade, 1 / landingSteps);
     unawaited(_fadeIn(fade));
   }
 
   Future<void> _fadeIn(Object fade) async {
     for (var step = 2; step <= landingSteps; step++) {
       await Future<void>.delayed(landingFade ~/ landingSteps);
-      await _fadeStep(fade, step);
+      await _fadeTo(fade, step / landingSteps);
     }
   }
 
-  Future<void> _fadeStep(Object fade, int step) async {
+  Future<void> _fadeTo(Object fade, double level) async {
     if (_fade != fade || _disposed) return;
-    await _player.setVolume(_volume * step / landingSteps);
+    _level = level;
+    await _player.setVolume(_volume);
   }
 
   @override
