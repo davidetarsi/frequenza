@@ -533,9 +533,7 @@ Branch `feat/informazioni-e-vite`, sopra `feat/suono-sintonia`.
 ## Audio pulito dopo un vocale — 28 dicembre 2026
 
 - Segnalazione di Davide: con le cuffie Bluetooth, dopo aver registrato un vocale in un'altra app, la radio ripartiva per qualche secondo con l'audio da telefonata. Causa probabile: `just_audio` riparte appena il sistema glielo permette, mentre le cuffie sono ancora in modalità chiamata.
-- Il player nasce con `handleInterruptions: false` (`JustAudioService.createPlayer`) e la ripartenza è di `JustAudioService`: aspetta `CallAudio.released()`, cioè canale Bluetooth delle chiamate chiuso e telefono fuori dalla chiamata, più 0,5 secondi; al massimo 5 secondi. Senza chiamata riparte subito.
-- Play, pausa, stop o un'altra stazione durante l'attesa annullano la ripartenza automatica.
-- **Da provare sul telefono con cuffie Bluetooth:** vocale registrato mentre la radio suona, due vocali di fila, telefonata.
-
-- Prova di Davide sul telefono: dopo 1-2 secondi la radio tornava, ma con un istante di audio da telefonata. Ora, solo se le cuffie Bluetooth erano in modalità chiamata, riparte al 10% del volume e sale in 1,5 secondi.
-- La salita comincia quando il sistema manda di nuovo la musica sul canale della musica (`musicOnCallRoute`, da Android 13; al massimo 5 secondi). Prima di Android 13 valgono il canale delle chiamate chiuso e la durata della dissolvenza. Il cambio interno alle cuffie non è leggibile: lo copre la dissolvenza. **Da riprovare sul telefono.**
+- Il player nasce con `handleInterruptions: false` (`JustAudioService.createPlayer`) e la ripartenza è di `JustAudioService`.
+- Aspettare in silenzio la fine della modalità chiamata non va: Davide sentiva 1-2 secondi vuoti. La radio riparte appena l'altra app lascia l'audio; se le cuffie erano in modalità chiamata, o il telefono lo è ancora, parte dal 20% del volume e sale in 2,5 secondi.
+- La seconda metà della salita (sopra il 40% circa) aspetta `CallAudio.cleared()`: canale Bluetooth delle chiamate chiuso da 0,5 secondi, telefono fuori dalla chiamata e, da Android 13, musica sul suo canale (`musicOnCallRoute`). Al massimo 5 secondi. Il cambio interno alle cuffie non è leggibile.
+- **Da provare sul telefono con cuffie Bluetooth:** vocale inviato e vocale eliminato mentre la radio suona, due vocali di fila, telefonata.

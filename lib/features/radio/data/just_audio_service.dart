@@ -29,8 +29,8 @@ class JustAudioService implements RadioAudioService {
     _subscribeToTitles();
   }
 
-  /// Interruptions are handled here: just_audio would resume at once, while
-  /// Bluetooth headphones are still in call mode.
+  /// Interruptions are handled here: just_audio would resume at full volume,
+  /// while Bluetooth headphones are still in call mode.
   static AudioPlayer createPlayer() => AudioPlayer(handleInterruptions: false);
 
   static const _tuningChannel = nativeChannel;
@@ -39,11 +39,11 @@ class JustAudioService implements RadioAudioService {
   static const landingFade = Duration(milliseconds: 400);
   static const landingSteps = 8;
 
-  /// After a call the radio comes back softly: headphones may still sound
-  /// like a phone for a moment.
-  static const callFade = Duration(milliseconds: 1500);
-  static const callFadeSteps = 15;
-  static const callFadeStart = 0.1;
+  /// After a call the radio is back at once but softly: headphones may still
+  /// sound like a phone for a moment.
+  static const callFade = Duration(milliseconds: 2500);
+  static const callFadeSteps = 25;
+  static const callFadeStart = 0.2;
   final AudioPlayer _player;
   final RadioMediaSession? _mediaSession;
   final CallAudio? _callAudio;
@@ -51,7 +51,7 @@ class JustAudioService implements RadioAudioService {
   /// Paused by an interruption, so to be resumed when it ends.
   bool _interrupted = false;
 
-  /// The wait for the end of call audio in progress.
+  /// The resume in progress.
   Object? _resume;
   Object? _tuningSoundRequest;
   final _statusController = StreamController<PlaybackStatus>.broadcast();
@@ -135,20 +135,20 @@ class JustAudioService implements RadioAudioService {
     if (!_interrupted) return;
     final resume = Object();
     _resume = resume;
-    final headset = await _callAudio?.released() ?? false;
+    final lingers = await _callAudio?.lingers() ?? false;
     if (_resume != resume || _disposed) return;
     _forgetInterruption();
-    if (headset) unawaited(_riseAfterCall());
+    if (lingers) unawaited(_riseAfterCall());
     _startPlayback();
   }
 
-  /// Low until music is back on its own channel, then up over [callFade].
+  /// Up over [callFade]; the second half waits for clean audio.
   Future<void> _riseAfterCall() async {
     final fade = Object();
     _fade = fade;
     await _fadeTo(fade, callFadeStart);
-    await _callAudio?.musicBack();
     for (var step = 1; step <= callFadeSteps; step++) {
+      if (step == callFadeSteps ~/ 2 + 1) await _callAudio?.cleared();
       await Future<void>.delayed(callFade ~/ callFadeSteps);
       final progress = step / callFadeSteps;
       await _fadeTo(

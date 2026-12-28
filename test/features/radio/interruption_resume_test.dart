@@ -51,16 +51,16 @@ class SwitchPlayer extends Fake implements AudioPlayer {
   Future<void> dispose() async {}
 }
 
-/// Call audio that ends when the test says so.
+/// Call audio that clears when the test says so.
 class ManualCallAudio extends Fake implements CallAudio {
-  var end = Completer<void>();
-  bool headset = false;
-  final music = Completer<void>();
+  bool lingering = false;
+  var answer = Completer<void>()..complete();
+  final clean = Completer<void>();
 
   @override
-  Future<bool> released() async {
-    await end.future;
-    return headset;
+  Future<bool> lingers() async {
+    await answer.future;
+    return lingering;
   }
 
   int interruptions = 0;
@@ -69,7 +69,7 @@ class ManualCallAudio extends Fake implements CallAudio {
   void interruptionBegins() => interruptions++;
 
   @override
-  Future<void> musicBack() => music.future;
+  Future<void> cleared() => clean.future;
 
   @override
   Future<void> dispose() async {}
@@ -99,19 +99,29 @@ void main() {
     await pumpEventQueue();
   }
 
-  Future<void> callAudioEnds() async {
-    call.end.complete();
-    await pumpEventQueue();
-  }
-
-  test('the radio resumes only once call audio is over', () async {
+  test('the radio is back at once, low, while call audio lingers', () async {
+    call.lingering = true;
     await interruption(begin: true);
     expect(player.playing, isFalse);
     await interruption(begin: false);
-    expect(player.playing, isFalse);
-    await callAudioEnds();
     expect(player.playing, isTrue);
     expect(player.plays, 1);
+    expect(player.volumes, [JustAudioService.callFadeStart]);
+  });
+
+  test('the volume rises at once, but is full only on clean audio', () async {
+    call.lingering = true;
+    await interruption(begin: true);
+    await interruption(begin: false);
+    await Future<void>.delayed(JustAudioService.callFade);
+    final held = player.volumes.last;
+    expect(held, greaterThan(JustAudioService.callFadeStart));
+    expect(held, lessThan(0.5));
+
+    call.clean.complete();
+    await Future<void>.delayed(JustAudioService.callFade);
+    expect(player.volumes.last, 1);
+    expect(player.volumes, orderedEquals([...player.volumes]..sort()));
   });
 
   test('a late playing event does not lose the resume', () async {
@@ -121,7 +131,6 @@ void main() {
     player.states.add(PlayerState(true, ProcessingState.buffering));
     await pumpEventQueue();
     await interruption(begin: false);
-    await callAudioEnds();
     expect(player.plays, 1);
   });
 
@@ -129,82 +138,67 @@ void main() {
     await service.pause();
     await interruption(begin: true);
     await interruption(begin: false);
-    await callAudioEnds();
     expect(player.plays, 0);
   });
 
-  test('another voice message while waiting starts the wait again', () async {
+  test('another voice message during the rise pauses and resumes', () async {
+    call.lingering = true;
     await interruption(begin: true);
     await interruption(begin: false);
-    final first = call.end;
-    call.end = Completer<void>();
     await interruption(begin: true);
-    first.complete();
-    await pumpEventQueue();
-    expect(player.plays, 0);
+    expect(player.playing, isFalse);
     await interruption(begin: false);
-    await callAudioEnds();
-    expect(player.plays, 1);
+    expect(player.plays, 2);
+    expect(player.volumes.last, JustAudioService.callFadeStart);
   });
 
-  test('a stop while waiting is respected', () async {
+  test('a stop before the resume is respected', () async {
+    call.answer = Completer<void>();
     await interruption(begin: true);
     await interruption(begin: false);
     await service.stop();
-    await callAudioEnds();
+    call.answer.complete();
+    await pumpEventQueue();
     expect(player.plays, 0);
   });
 
-  test('play then pause from the notification while waiting wins', () async {
-    await interruption(begin: true);
-    await interruption(begin: false);
-    // The notification's keys reach the player directly.
-    await player.play();
-    await pumpEventQueue();
-    await player.pause();
-    await pumpEventQueue();
-    await callAudioEnds();
-    expect(player.plays, 1);
-  });
+  test(
+    'play then pause from the notification before the resume wins',
+    () async {
+      call.answer = Completer<void>();
+      await interruption(begin: true);
+      await interruption(begin: false);
+      // The notification's keys reach the player directly.
+      await player.play();
+      await pumpEventQueue();
+      await player.pause();
+      await pumpEventQueue();
+      call.answer.complete();
+      await pumpEventQueue();
+      expect(player.plays, 1);
+    },
+  );
 
-  test('after headphones in call mode the volume waits, then rises', () async {
-    call.headset = true;
-    await interruption(begin: true);
-    await interruption(begin: false);
-    await callAudioEnds();
-    expect(player.playing, isTrue);
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-    expect(player.volumes, [JustAudioService.callFadeStart]);
-
-    call.music.complete();
-    await Future<void>.delayed(
-      JustAudioService.callFade + const Duration(milliseconds: 500),
-    );
-    expect(player.volumes.last, 1);
-    expect(player.volumes, orderedEquals([...player.volumes]..sort()));
-  });
-
-  test('two messages in a row are one interruption', () async {
+  test('a message before the resume is the same interruption', () async {
+    call.answer = Completer<void>();
     await interruption(begin: true);
     await interruption(begin: false);
     await interruption(begin: true);
     expect(call.interruptions, 1);
   });
 
-  test('a notification while the volume waits keeps it low', () async {
-    call.headset = true;
+  test('a notification during the rise does not skip it', () async {
+    call.lingering = true;
     await interruption(begin: true);
     await interruption(begin: false);
-    await callAudioEnds();
     await interruption(begin: true, type: AudioInterruptionType.duck);
     await interruption(begin: false, type: AudioInterruptionType.duck);
-    expect(player.volumes.last, JustAudioService.callFadeStart);
+    expect(player.volumes.last, lessThan(0.5));
   });
 
-  test('without headphones in call mode the volume stays full', () async {
+  test('without call audio the volume stays full', () async {
     await interruption(begin: true);
     await interruption(begin: false);
-    await callAudioEnds();
     expect(player.playing, isTrue);
     expect(player.volumes, isEmpty);
   });
@@ -212,7 +206,6 @@ void main() {
   test('audio taken for good by another app does not come back', () async {
     await interruption(begin: true, type: AudioInterruptionType.unknown);
     await interruption(begin: false, type: AudioInterruptionType.unknown);
-    await callAudioEnds();
     expect(player.plays, 0);
   });
 }

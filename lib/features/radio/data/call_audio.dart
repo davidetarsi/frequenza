@@ -47,7 +47,7 @@ class CallAudio {
   /// From the end of call mode to clean music in the headphones.
   static const settle = Duration(milliseconds: 500);
 
-  /// An app that never leaves call mode must not keep the radio silent.
+  /// An app that never leaves call mode must not keep the radio low.
   static const longestWait = Duration(seconds: 5);
 
   final Future<bool> Function() _inCall;
@@ -60,29 +60,19 @@ class CallAudio {
   /// Call mode from before an interruption does not count for its end.
   void interruptionBegins() => _headsetUsed = _headsetOpen;
 
-  /// Completes once the call is over, or after [longestWait]: true when
-  /// Bluetooth headphones were in call mode.
-  Future<bool> released() async {
-    final over = await _waitWhile(_inCall);
-    if (over) await _settled;
-    final used = _headsetUsed;
-    _headsetUsed = _headsetOpen;
-    return used;
-  }
+  /// Whether what plays now may still sound like a phone call.
+  Future<bool> lingers() async => _headsetUsed || await _ask(_inCall);
 
-  /// Completes once the system sends music to the music channel again, or
-  /// after [longestWait].
-  Future<void> musicBack() => _waitWhile(_onCallRoute);
-
-  /// Waits for the headphones to close the call channel and for [busy] to
-  /// end; false when [longestWait] ran out.
-  Future<bool> _waitWhile(Future<bool> Function() busy) async {
+  /// Completes once the call is over and the system sends music to the music
+  /// channel again, or after [longestWait].
+  Future<void> cleared() async {
     for (var waited = Duration.zero; waited < longestWait;) {
-      if (!_headsetOpen && !await _ask(busy)) return true;
+      if (!_headsetOpen && !await _ask(_inCall) && !await _ask(_onCallRoute)) {
+        return _settled;
+      }
       await Future<void>.delayed(checkEvery);
       waited += checkEvery;
     }
-    return false;
   }
 
   Future<bool> _ask(Future<bool> Function() question) async {
