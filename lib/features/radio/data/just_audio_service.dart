@@ -41,9 +41,9 @@ class JustAudioService implements RadioAudioService {
 
   /// After a call the radio is back at once but softly: headphones may still
   /// sound like a phone for a moment.
-  static const callFade = Duration(milliseconds: 2500);
-  static const callFadeSteps = 25;
-  static const callFadeStart = 0.2;
+  static const callFade = Duration(seconds: 4);
+  static const callFadeSteps = 40;
+  static const callFadeStart = 0.1;
   final AudioPlayer _player;
   final RadioMediaSession? _mediaSession;
   final CallAudio? _callAudio;
