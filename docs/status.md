@@ -529,3 +529,10 @@ Branch `feat/informazioni-e-vite`, sopra `feat/suono-sintonia`.
 - Richiesta di Davide: nelle impostazioni la voce «Formato ore», dopo la lingua, con 24 ore (predefinito) e 12 ore. Con 12 ore l'ora locale della stazione è scritta come `6:05 PM`; con 24 resta `18:05`.
 - Preferenza `app.hourFormat` nello stesso archivio di tema e lingua. Il display cambia subito, senza toccare l'ascolto. Informativa aggiornata: il formato ore è tra le impostazioni locali.
 - **Da provare sul telefono:** l'ora in base 12 nel display, con testo di sistema grande.
+
+## Audio pulito dopo un vocale — 28 dicembre 2026
+
+- Segnalazione di Davide: con le cuffie Bluetooth, dopo aver registrato un vocale in un'altra app, la radio ripartiva per qualche secondo con l'audio da telefonata. Causa probabile: `just_audio` riparte appena il sistema glielo permette, mentre le cuffie sono ancora in modalità chiamata.
+- Il player nasce con `handleInterruptions: false` (`JustAudioService.createPlayer`) e la ripartenza è di `JustAudioService`: aspetta `CallAudio.released()`, cioè canale Bluetooth delle chiamate chiuso e telefono fuori dalla chiamata, più 0,5 secondi; al massimo 5 secondi. Senza chiamata riparte subito.
+- Play, pausa, stop o un'altra stazione durante l'attesa annullano la ripartenza automatica.
+- **Da provare sul telefono con cuffie Bluetooth:** vocale registrato mentre la radio suona, due vocali di fila, telefonata.

@@ -10,15 +10,28 @@ import '../domain/radio_station.dart';
 import '../domain/station_input.dart';
 import '../../../app/platform/data/native_channel.dart';
 import '../domain/radio_media_session.dart';
+import 'call_audio.dart';
 
 class JustAudioService implements RadioAudioService {
-  JustAudioService({AudioPlayer? player, RadioMediaSession? mediaSession})
-    : _player = player ?? AudioPlayer(),
-      _mediaSession = mediaSession {
+  JustAudioService({
+    AudioPlayer? player,
+    RadioMediaSession? mediaSession,
+    CallAudio? callAudio,
+  }) : _player = player ?? createPlayer(),
+       _mediaSession = mediaSession,
+       _callAudio =
+           callAudio ??
+           (defaultTargetPlatform == TargetPlatform.android
+               ? CallAudio.android()
+               : null) {
     _initAudioSession();
     _subscribeToPlayerState();
     _subscribeToTitles();
   }
+
+  /// Interruptions are handled here: just_audio would resume at once, while
+  /// Bluetooth headphones are still in call mode.
+  static AudioPlayer createPlayer() => AudioPlayer(handleInterruptions: false);
 
   static const _tuningChannel = nativeChannel;
 
@@ -27,6 +40,13 @@ class JustAudioService implements RadioAudioService {
   static const landingSteps = 8;
   final AudioPlayer _player;
   final RadioMediaSession? _mediaSession;
+  final CallAudio? _callAudio;
+
+  /// Paused by an interruption, so to be resumed when it ends.
+  bool _interrupted = false;
+
+  /// The wait for the end of call audio in progress.
+  Object? _resume;
   Object? _tuningSoundRequest;
   final _statusController = StreamController<PlaybackStatus>.broadcast();
   final _systemPauses = StreamController<void>.broadcast();
@@ -95,8 +115,32 @@ class JustAudioService implements RadioAudioService {
         unawaited(_player.setVolume(_volume));
       case AudioInterruptionType.pause:
       case AudioInterruptionType.unknown:
-        if (event.begin) _systemPause();
+        if (event.begin) {
+          final resumable = _interrupted || _player.playing;
+          _systemPause();
+          _interrupted = resumable;
+        } else if (event.type == AudioInterruptionType.pause) {
+          unawaited(_resumeAfterCall());
+        } else {
+          _forgetInterruption();
+        }
     }
+  }
+
+  Future<void> _resumeAfterCall() async {
+    if (!_interrupted) return;
+    final resume = Object();
+    _resume = resume;
+    await _callAudio?.released();
+    if (_resume != resume || _disposed) return;
+    _forgetInterruption();
+    _startPlayback();
+  }
+
+  /// Whoever plays, pauses or stops in the meantime has decided.
+  void _forgetInterruption() {
+    _interrupted = false;
+    _resume = null;
   }
 
   void _systemPause() {
@@ -105,10 +149,14 @@ class JustAudioService implements RadioAudioService {
   }
 
   void _subscribeToPlayerState() {
+    var wasPlaying = false;
     _subscriptions.add(
-      _player.playerStateStream.listen(
-        (state) => _updateStatus(_mapPlayerState(state)),
-      ),
+      _player.playerStateStream.listen((state) {
+        // The notification's keys reach the player directly.
+        if (state.playing && !wasPlaying) _forgetInterruption();
+        wasPlaying = state.playing;
+        _updateStatus(_mapPlayerState(state));
+      }),
     );
     // just_audio drops the errors from playerStateStream: a stream that
     // breaks is reported only here.
@@ -179,6 +227,7 @@ class JustAudioService implements RadioAudioService {
 
   @override
   Future<void> playStation(RadioStation station) async {
+    _forgetInterruption();
     try {
       _updateStatus(PlaybackStatus.buffering);
 
@@ -245,6 +294,7 @@ class JustAudioService implements RadioAudioService {
 
   @override
   Future<void> pause() async {
+    _forgetInterruption();
     try {
       await stopTuningSound();
       await _player.pause();
@@ -255,6 +305,7 @@ class JustAudioService implements RadioAudioService {
 
   @override
   Future<void> stop() async {
+    _forgetInterruption();
     try {
       await _player.stop();
       _updateStatus(PlaybackStatus.idle);
@@ -268,6 +319,7 @@ class JustAudioService implements RadioAudioService {
     if (_disposed) return;
     _disposed = true;
     await stopTuningSound();
+    await _callAudio?.dispose();
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }

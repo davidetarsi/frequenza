@@ -1,0 +1,96 @@
+import 'dart:async';
+
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:frequenza/features/radio/data/call_audio.dart';
+
+void main() {
+  late StreamController<bool> headset;
+  late bool inCall;
+  late CallAudio audio;
+
+  setUp(() {
+    headset = StreamController<bool>.broadcast(sync: true);
+    inCall = false;
+  });
+
+  /// Runs [body] with a [CallAudio] born inside the simulated time.
+  void withCallAudio(void Function(FakeAsync async) body) {
+    fakeAsync((async) {
+      audio = CallAudio(headset: headset.stream, inCall: () async => inCall);
+      body(async);
+      unawaited(audio.dispose());
+    });
+  }
+
+  /// Whether [CallAudio.released], asked now, has completed.
+  bool Function() ask(FakeAsync async) {
+    var done = false;
+    unawaited(audio.released().then((_) => done = true));
+    async.flushMicrotasks();
+    return () => done;
+  }
+
+  test('without a call there is nothing to wait for', () {
+    withCallAudio((async) => expect(ask(async)(), isTrue));
+  });
+
+  test('waits for the headphones to leave call mode and settle', () {
+    withCallAudio((async) {
+      headset.add(true);
+      final released = ask(async);
+      async.elapse(const Duration(seconds: 2));
+      expect(released(), isFalse);
+
+      headset.add(false);
+      async.elapse(const Duration(milliseconds: 400));
+      expect(released(), isFalse);
+      async.elapse(const Duration(milliseconds: 100));
+      expect(released(), isTrue);
+    });
+  });
+
+  test('settles also when call mode ended just before', () {
+    withCallAudio((async) {
+      headset
+        ..add(true)
+        ..add(false);
+      final released = ask(async);
+      expect(released(), isFalse);
+      async.elapse(CallAudio.settle);
+      expect(released(), isTrue);
+    });
+  });
+
+  test('waits for the phone to leave the call', () {
+    withCallAudio((async) {
+      inCall = true;
+      final released = ask(async);
+      async.elapse(const Duration(seconds: 1));
+      expect(released(), isFalse);
+      inCall = false;
+      async.elapse(CallAudio.checkEvery);
+      expect(released(), isTrue);
+    });
+  });
+
+  test('gives up on an app that never leaves the call', () {
+    withCallAudio((async) {
+      inCall = true;
+      final released = ask(async);
+      async.elapse(CallAudio.longestWait);
+      expect(released(), isTrue);
+    });
+  });
+
+  test('an unreadable phone state does not hold the radio', () {
+    withCallAudio((async) {
+      unawaited(audio.dispose());
+      audio = CallAudio(
+        headset: headset.stream,
+        inCall: () async => throw StateError('No answer'),
+      );
+      expect(ask(async)(), isTrue);
+    });
+  });
+}
