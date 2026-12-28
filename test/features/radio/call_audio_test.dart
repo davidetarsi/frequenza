@@ -29,12 +29,20 @@ void main() {
     });
   }
 
-  /// Whether [CallAudio.released], asked now, has completed.
+  /// Whether [CallAudio.cleared], asked now, has completed.
   bool Function() ask(FakeAsync async) {
     var done = false;
-    unawaited(audio.released().then((_) => done = true));
+    unawaited(audio.cleared().then((_) => done = true));
     async.flushMicrotasks();
     return () => done;
+  }
+
+  /// What [CallAudio.lingers] answers now.
+  bool? lingers(FakeAsync async) {
+    bool? answer;
+    unawaited(audio.lingers().then((value) => answer = value));
+    async.flushMicrotasks();
+    return answer;
   }
 
   test('without a call there is nothing to wait for', () {
@@ -44,15 +52,15 @@ void main() {
   test('waits for the headphones to leave call mode and settle', () {
     withCallAudio((async) {
       headset.add(true);
-      final released = ask(async);
+      final cleared = ask(async);
       async.elapse(const Duration(seconds: 2));
-      expect(released(), isFalse);
+      expect(cleared(), isFalse);
 
       headset.add(false);
       async.elapse(const Duration(milliseconds: 400));
-      expect(released(), isFalse);
+      expect(cleared(), isFalse);
       async.elapse(const Duration(milliseconds: 100));
-      expect(released(), isTrue);
+      expect(cleared(), isTrue);
     });
   });
 
@@ -61,31 +69,31 @@ void main() {
       headset
         ..add(true)
         ..add(false);
-      final released = ask(async);
-      expect(released(), isFalse);
+      final cleared = ask(async);
+      expect(cleared(), isFalse);
       async.elapse(CallAudio.settle);
-      expect(released(), isTrue);
+      expect(cleared(), isTrue);
     });
   });
 
   test('waits for the phone to leave the call', () {
     withCallAudio((async) {
       inCall = true;
-      final released = ask(async);
+      final cleared = ask(async);
       async.elapse(const Duration(seconds: 1));
-      expect(released(), isFalse);
+      expect(cleared(), isFalse);
       inCall = false;
       async.elapse(CallAudio.checkEvery);
-      expect(released(), isTrue);
+      expect(cleared(), isTrue);
     });
   });
 
   test('gives up on an app that never leaves the call', () {
     withCallAudio((async) {
       inCall = true;
-      final released = ask(async);
+      final cleared = ask(async);
       async.elapse(CallAudio.longestWait);
-      expect(released(), isTrue);
+      expect(cleared(), isTrue);
     });
   });
 
@@ -101,26 +109,21 @@ void main() {
     });
   });
 
-  test('tells whether headphones were in call mode, once', () {
+  test('call audio lingers after headphones in call mode', () {
     withCallAudio((async) {
-      final answers = <bool>[];
-      void ask() {
-        unawaited(audio.released().then(answers.add));
-        async.elapse(CallAudio.settle);
-      }
-
-      inCall = true;
-      ask();
-      inCall = false;
-      async.elapse(CallAudio.checkEvery);
-      expect(answers, [false]);
-
+      audio.interruptionBegins();
+      expect(lingers(async), isFalse);
       headset
         ..add(true)
         ..add(false);
-      ask();
-      ask();
-      expect(answers, [false, true, false]);
+      expect(lingers(async), isTrue);
+    });
+  });
+
+  test('call audio lingers while the phone is in a call', () {
+    withCallAudio((async) {
+      inCall = true;
+      expect(lingers(async), isTrue);
     });
   });
 
@@ -129,12 +132,8 @@ void main() {
       headset
         ..add(true)
         ..add(false);
-      async.elapse(CallAudio.settle);
       audio.interruptionBegins();
-      bool? used;
-      unawaited(audio.released().then((value) => used = value));
-      async.flushMicrotasks();
-      expect(used, isFalse);
+      expect(lingers(async), isFalse);
     });
   });
 
@@ -143,33 +142,28 @@ void main() {
       headset.add(true);
       audio.interruptionBegins();
       headset.add(false);
-      bool? used;
-      unawaited(audio.released().then((value) => used = value));
-      async.elapse(CallAudio.settle);
-      expect(used, isTrue);
+      expect(lingers(async), isTrue);
     });
   });
 
   test('music is back only when it leaves the call channel', () {
     withCallAudio((async) {
       onCallRoute = true;
-      var back = false;
-      unawaited(audio.musicBack().then((_) => back = true));
+      final cleared = ask(async);
       async.elapse(const Duration(seconds: 1));
-      expect(back, isFalse);
+      expect(cleared(), isFalse);
       onCallRoute = false;
       async.elapse(CallAudio.checkEvery);
-      expect(back, isTrue);
+      expect(cleared(), isTrue);
     });
   });
 
   test('a route stuck on the call channel does not hold forever', () {
     withCallAudio((async) {
       onCallRoute = true;
-      var back = false;
-      unawaited(audio.musicBack().then((_) => back = true));
+      final cleared = ask(async);
       async.elapse(CallAudio.longestWait);
-      expect(back, isTrue);
+      expect(cleared(), isTrue);
     });
   });
 }
