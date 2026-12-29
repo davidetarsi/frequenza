@@ -1,7 +1,8 @@
 name: 🏁 Promuovi in produzione
 
 # Solo a mano (Actions → Promuovi in produzione → Run workflow): sposta una
-# versione già nel test chiuso alla produzione. Finché l'account non ha
+# versione già nel test chiuso alla produzione. Serve solo quando la release è
+# andata nel test chiuso, cioè senza PLAY_TRACK=production. Finché l'account non ha
 # superato i 14 giorni con 12 tester, Google rifiuta: il job fallisce con il
 # suo messaggio, ed è atteso.
 
@@ -50,7 +51,8 @@ jobs:
       - name: 🏁 Promote
         env:
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
-          TRACK: ${{ vars.PLAY_TRACK || 'alpha' }}
+          # Con PLAY_TRACK=production la partenza resta il test chiuso.
+          TRACK: ${{ vars.PLAY_TRACK != 'production' && vars.PLAY_TRACK || 'alpha' }}
           VERSION_CODE: ${{ inputs.version_code }}
           ROLLOUT: ${{ inputs.rollout }}
         run: |
