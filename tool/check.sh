@@ -22,7 +22,7 @@ for dump in "$schema_dir"/*.json; do
 done
 dart format --output=none --set-exit-if-changed lib test tool
 flutter analyze --no-pub
-node --test .github/scripts/version.test.cjs
+node --test .github/scripts/*.test.cjs
 python3 -m unittest discover -s tool -p 'test_*.py'
 flutter test --no-pub --reporter expanded
 if [[ "${1:-}" == '--apk' ]]; then

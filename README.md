@@ -82,7 +82,7 @@ Curious about how something works? Just ask me or your LLM :) For lazy people li
 
 - **develop:** every merge builds a dev APK and sends it to the testers' Telegram chat.
 - **Versions:** a `version:major`, `version:minor` or `version:patch` label on the release pull request bumps the version.
-- **main:** every merge builds the signed bundle for the Play Store closed test.
+- **main:** every merge builds the signed bundle and uploads it to the Play Store. The release notes in `distribution/whatsnew/` must be new, in both languages.
 - **Store listing:** texts and images live in `fastlane/metadata/` and are published from a workflow.
 
 ## 💬 Ideas and bugs

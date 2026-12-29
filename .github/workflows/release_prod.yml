@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build-and-release:
-    name: Build & Upload Closed Testing Release
+    name: Build & Upload Release
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -156,21 +156,22 @@ jobs:
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
           if [[ -z "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ]]; then
-            echo 'Configure GOOGLE_PLAY_SERVICE_ACCOUNT_JSON to upload to the closed test' >&2
+            echo 'Configure GOOGLE_PLAY_SERVICE_ACCOUNT_JSON to upload to the Play Store' >&2
             exit 1
           fi
 
-      - name: 📲 Upload the exact signed AAB to the closed test
+      - name: 📲 Upload the exact signed AAB to the Play Store
         if: vars.PLAY_UPLOAD == 'on'
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: it.davidetarsi.frequenza
           releaseFiles: build/app/outputs/bundle/prodRelease/Frequenza-prod-v${{ env.APP_VERSION }}.aab
-          # Canale del test chiuso: "alpha" è quello predefinito della Play Console.
+          # PLAY_TRACK=production pubblica a tutti; senza, va nel test chiuso
+          # ("alpha" è il suo nome predefinito nella Play Console).
           tracks: ${{ vars.PLAY_TRACK || 'alpha' }}
-          # Novità della versione, una per lingua: vanno aggiornate nella PR
-          # del rilascio e seguono la release quando la si promuove.
+          # Novità della versione, una per lingua: ci.yml blocca la PR verso
+          # main se sono ancora quelle della release precedente.
           whatsNewDirectory: distribution/whatsnew
           status: completed
 

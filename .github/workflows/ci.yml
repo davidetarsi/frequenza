@@ -23,12 +23,14 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Verify one version label and the pubspec bump
+      - name: Verify the version label, the pubspec bump and the release notes
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         with:
           script: |
             const { LABELS, parseVersion, selectedLabel, nextVersion, formatVersion, requiresAppVersion } =
               require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/version.cjs`);
+            const { NOTES, staleNotes } =
+              require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/whatsnew.cjs`);
             const pr = context.payload.pull_request;
             const files = await github.paginate(github.rest.pulls.listFiles, {
               owner: context.repo.owner, repo: context.repo.repo,
@@ -40,6 +42,28 @@ jobs:
               core.info('No installed app changes: no Android version bump required.');
               return;
             }
+
+            // What the Play Store shows must be new in both languages. The
+            // checkout is the merge result, so it is what main would publish.
+            const { existsSync, readFileSync } = require('node:fs');
+            const before = {}, after = {};
+            for (const path of NOTES) {
+              try {
+                const { data } = await github.rest.repos.getContent({
+                  owner: context.repo.owner, repo: context.repo.repo, path, ref: pr.base.sha,
+                });
+                before[path] = Buffer.from(data.content, 'base64').toString('utf8');
+              } catch (error) {
+                if (error.status !== 404) throw error;
+              }
+              const file = `${process.env.GITHUB_WORKSPACE}/${path}`;
+              if (existsSync(file)) after[path] = readFileSync(file, 'utf8');
+            }
+            const stale = staleNotes(before, after);
+            if (stale.length > 0) {
+              core.setFailed(`Novità della versione vuote o uguali a quelle già su main: ${stale.join(', ')}`);
+            }
+
             const label = selectedLabel(pr.labels.map((l) => l.name));
             if (!label) {
               core.setFailed(`Choose exactly one version label: ${LABELS.join(', ')}`);

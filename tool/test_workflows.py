@@ -79,6 +79,10 @@ class CiTest(unittest.TestCase):
         self.assertIn('bash tool/check.sh', commands)
         self.assertIn('git diff --exit-code', commands)
 
+    def test_release_pr_needs_new_store_notes(self):
+        job = load('ci.yml')['jobs']['version-selection']
+        self.assertIn('staleNotes(before, after)', job['steps'][-1]['with']['script'])
+
     def test_bump_takes_the_version_script_from_main(self):
         workflow = load('bump_version.yml')
         # GitHub blocca pull_request_target sui repository pubblici.
@@ -223,7 +227,9 @@ class PromoteProdTest(unittest.TestCase):
         for option in ('--track_promote_to production', '--version_code', '--skip_upload_aab true',
                        'gem install fastlane -v 2.225.0'):
             self.assertIn(option, commands)
-        self.assertIn("vars.PLAY_TRACK || 'alpha'", (WORKFLOWS / 'promote_prod.yml').read_text())
+        # Never from production to production.
+        self.assertIn("vars.PLAY_TRACK != 'production' && vars.PLAY_TRACK || 'alpha'",
+                      (WORKFLOWS / 'promote_prod.yml').read_text())
 
 
 @SKIP

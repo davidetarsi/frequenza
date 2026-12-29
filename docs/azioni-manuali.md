@@ -147,7 +147,7 @@ debug non richiedono la chiave di produzione.
 
 
 - [ ] La versione `0.2.0+1` è nella PR `release/0.2.0` (punto 3). Serve una volta sola: su `main` c'è ancora `0.1.0` e il bump automatico arriva lì solo con questo rilascio.
-- [ ] **Novità della versione.** Prima di ogni rilascio, controlla `distribution/whatsnew/whatsnew-it-IT` e `whatsnew-en-US` (massimo 500 caratteri).
+- [ ] **Novità della versione.** A ogni rilascio cambiano `distribution/whatsnew/whatsnew-it-IT` e `whatsnew-en-US` (massimo 500 caratteri): le aggiorna la PR verso `develop` che porta la modifica, e la PR di rilascio le ripete nella descrizione. Se una delle due è vuota o uguale a quella su `main`, il controllo «Android Version Selection» blocca la PR.
 - [ ] **PR di rilascio:** https://github.com/davidetarsi/frequenza/compare/main...develop?expand=1
   - Etichetta `version:minor`; controlli verdi.
   - Unisci con **«Create a merge commit»**, non con «Squash»: altrimenti `develop` e `main` divergono e al rilascio dopo ci sono conflitti.
@@ -185,9 +185,13 @@ debug non richiedono la chiave di produzione.
   ```sh
   bash tool/setup/github.sh play ~/chiavi/frequenza/frequenza-ci.json
   ```
-  Da qui ogni merge su `main` finisce da solo nel test chiuso. La scheda si aggiorna da Actions, «Scheda Google Play», Run workflow con «pubblica» acceso.
+  Da qui ogni merge su `main` finisce da solo sul Play Store, nel canale `PLAY_TRACK`. La scheda si aggiorna da Actions, «Scheda Google Play», Run workflow con «pubblica» acceso.
 
-  `PLAY_TRACK` è facoltativa: è il nome del canale del test chiuso, predefinito `alpha`.
+  `PLAY_TRACK` è facoltativa: senza, le release vanno nel test chiuso (`alpha`).
+- [ ] **Rilascio diretto in produzione** (dopo il punto 7): GitHub → Settings → Secrets and variables → Actions → **Variables** → `PLAY_TRACK` = `production`.
+  - Da quel momento unire in `main` pubblica a tutti, dopo la revisione di Google: la prova si fa prima, sull'app dev.
+  - Per una modifica rischiosa: togli la variabile prima di unire, prova dal test chiuso, poi «Promuovi in produzione».
+  - Sul Play Store non si torna indietro: una versione rotta si corregge con una nuova.
 
 ## 7. Produzione
 
@@ -197,7 +201,7 @@ debug non richiedono la chiave di produzione.
   - **Paesi della produzione:** Test e rilascio → Produzione → Paesi/regioni. Sono separati da quelli del test chiuso e all'inizio sono vuoti.
   - **Sicurezza dei dati** come al punto 8, e la **scheda dello Store** (testi da `fastlane/metadata/`, screenshot, grafica): è quello che vede il pubblico.
   - **Versione da promuovere:** una release fatta dopo aver impostato le chiavi delle statistiche (punto 8), con il passo «📊 Check statistics keys» che dice «presente» due volte e gli eventi visibili nel bot. Prima, aggiornare le novità in `distribution/whatsnew/`.
-- [ ] Dopo l'approvazione: Actions, poi «Promuovi in produzione», poi Run workflow.
+- [ ] Dopo l'approvazione, per una versione che è nel test chiuso: Actions, poi «Promuovi in produzione», poi Run workflow.
   - `version_code`: il numero dopo il `+` (`8` per `0.4.3+8`).
   - `rollout`: `100`, o meno per partire piano.
   - Serve il punto 6. Senza: Play Console → Test chiuso → la release → **Promuovi release** → Produzione.
