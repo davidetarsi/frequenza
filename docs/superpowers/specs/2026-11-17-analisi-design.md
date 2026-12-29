@@ -52,7 +52,7 @@ Nomi in inglese, `oggetto_azione`, al passato. Le proprietà hanno valori chiusi
 - `theme`: `system`, `light` o `dark`;
 - `android_sdk`.
 
-**`phone_locale`**, lingua e regione del telefono (`de-AT`), solo in `welcome_completed`, `flight_failed` e `playback_broken`.
+**`device_locale`**, lingua e regione del telefono (`de-AT`), solo in `welcome_completed`, `flight_failed` e `playback_broken`.
 
 | Evento | Proprietà | Per capire |
 |---|---|---|

@@ -27,7 +27,8 @@ final class TgramAnalytics implements Analytics {
   final Map<String, Object> details;
 
   /// The phone's language and region, sent only with the events that carry
-  /// it; never when empty.
+  /// it; never when empty. Sent as `device_locale`: the server drops any
+  /// property with "phone" in its name, taking it for a number.
   final String phoneLocale;
   final http.Client? client;
   var _described = false;
@@ -50,7 +51,7 @@ final class TgramAnalytics implements Analytics {
         properties: {
           ...event.properties,
           if (event.carriesPhoneLocale && phoneLocale.isNotEmpty)
-            'phone_locale': phoneLocale,
+            'device_locale': phoneLocale,
         },
       );
     } catch (_) {

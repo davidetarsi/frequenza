@@ -210,7 +210,8 @@ void main() {
       {
         for (final request in requests)
           sent(request)['event_name']: switch (sent(request)['properties']) {
-            final Map<String, Object?> properties => properties['phone_locale'],
+            final Map<String, Object?> properties =>
+              properties['device_locale'],
             _ => null,
           },
       },
@@ -218,11 +219,37 @@ void main() {
     );
   });
 
+  test('no property name is one the server drops as personal data', () async {
+    // Silently, whole words only: phone_locale never arrived.
+    final dropped = RegExp(
+      r'(^|_)(email|phone|ssn|password|token|credit_card|card_number|cvv|iban|tax_id)(_|$)',
+    );
+    final c = container(client: server());
+    final analytics = await loaded(c);
+    [
+      AppEvent.appOpened(firstOpen: true),
+      AppEvent.welcomeCompleted(),
+      AppEvent.flightLanded(numbered(1), kind: FlightKind.forward, attempts: 1),
+      AppEvent.flightFailed(
+        kind: FlightKind.forward,
+        attempts: 3,
+        reason: FlightFailure.network,
+      ),
+      AppEvent.playbackBroken(numbered(1)),
+    ].forEach(analytics.track);
+    await settle();
+    expect(requests, hasLength(5));
+    for (final request in requests) {
+      final names = (sent(request)['properties'] as Map).keys.cast<String>();
+      expect(names.where(dropped.hasMatch), isEmpty);
+    }
+  });
+
   test('an unknown phone language is not sent', () async {
     final c = container(client: server(), phoneLocale: '');
     (await loaded(c)).track(AppEvent.welcomeCompleted());
     await settle();
-    expect(requests.single.body, isNot(contains('phone_locale')));
+    expect(requests.single.body, isNot(contains('device_locale')));
   });
 
   test('the phone language keeps only language and region', () {
