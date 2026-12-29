@@ -82,15 +82,29 @@ void main() {
     expect(playPause(state), MediaControl.play);
   });
 
-  test('maps buffering and idle', () async {
-    expect(
-      (await emit(ProcessingState.buffering, playing: true)).processingState,
-      AudioProcessingState.buffering,
-    );
+  test('an idle player is shown as idle', () async {
     expect(
       (await emit(ProcessingState.idle, playing: false)).processingState,
       AudioProcessingState.idle,
     );
+  });
+
+  // Android replaces pause with a spinner while buffering or loading.
+  test('pause stays available while the station stalls', () async {
+    final state = await emit(ProcessingState.buffering, playing: true);
+    expect(state.processingState, AudioProcessingState.ready);
+    expect(state.playing, isTrue);
+    expect(playPause(state), MediaControl.pause);
+  });
+
+  test('pause stays available during a reconnection', () async {
+    handler.showControls(flying: true, reconnecting: true, saved: false);
+    for (final player in [ProcessingState.idle, ProcessingState.loading]) {
+      final state = await emit(player, playing: false);
+      expect(state.processingState, AudioProcessingState.ready);
+      expect(state.playing, isTrue);
+      expect(playPause(state), MediaControl.pause);
+    }
   });
 
   test('play returns without waiting for live playback', () async {
@@ -144,12 +158,13 @@ void main() {
     expect(handler.mediaItem.value!.artUri, fallbackArt);
   });
 
-  test('player event errors become error state', () async {
-    final next = handler.playbackState.skip(1).first;
+  test('a stream error does not touch the notification', () async {
+    await emit(ProcessingState.ready, playing: true);
     player.events.addError(StateError('Disconnected'));
-    final state = await next;
-    expect(state.processingState, AudioProcessingState.error);
-    expect(state.playing, isFalse);
+    await pumpEventQueue();
+    final state = handler.playbackState.value;
+    expect(state.processingState, AudioProcessingState.ready);
+    expect(state.playing, isTrue);
   });
 
   test('a completed live stream is published as not playing', () async {
@@ -226,6 +241,20 @@ void main() {
     expect(commands, isEmpty);
     expect(player.pauses, 0);
     expect(player.plays, 0);
+  });
+
+  test('pause gives up a reconnection', () async {
+    var stops = 0;
+    handler.setStopHandler(() async => stops++);
+    handler.showControls(flying: true, reconnecting: true, saved: false);
+
+    await handler.pause();
+
+    expect(stops, 1);
+    expect(
+      handler.playbackState.value.processingState,
+      AudioProcessingState.idle,
+    );
   });
 
   test('after the flight an idle player closes the notification', () async {
@@ -405,11 +434,20 @@ void main() {
       expect(leftAt, hasLength(1));
     });
 
-    test('a stream error leaves the foreground', () async {
+    test('a stream error keeps the foreground for the reconnection', () async {
       await emit(ProcessingState.ready, playing: true);
-      final next = handler.playbackState.skip(1).first;
       player.events.addError(StateError('Disconnected'));
-      await next;
+      await pumpEventQueue();
+      handler.showControls(flying: true, saved: false);
+      expect(leftAt, isEmpty);
+    });
+
+    test('a failed reconnection leaves the foreground', () async {
+      await emit(ProcessingState.ready, playing: true);
+      player.events.addError(StateError('Disconnected'));
+      handler.showControls(flying: true, saved: false);
+      await emit(ProcessingState.idle, playing: false);
+      handler.showControls(flying: false, saved: false);
       expect(leftAt, hasLength(1));
     });
 

@@ -6,6 +6,7 @@ import 'package:frequenza/app/preferences/domain/app_preferences_repository.dart
 class MemoryAppPreferences implements AppPreferencesRepository {
   AppLanguage? language;
   PreferredTheme theme = PreferredTheme.system;
+  PreferredHours hourFormat = PreferredHours.h24;
   bool? consent;
   int revision = 0;
   bool legacySeen = false;
@@ -44,6 +45,18 @@ class MemoryAppPreferences implements AppPreferencesRepository {
   Future<void> saveTheme(PreferredTheme theme) async {
     _write();
     this.theme = theme;
+  }
+
+  @override
+  Future<PreferredHours> loadHourFormat() async {
+    _read();
+    return hourFormat;
+  }
+
+  @override
+  Future<void> saveHourFormat(PreferredHours format) async {
+    _write();
+    hourFormat = format;
   }
 
   @override

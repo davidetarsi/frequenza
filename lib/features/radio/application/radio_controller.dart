@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../domain/flight_failure.dart';
 import '../domain/journey.dart';
 import '../domain/radio_audio_service.dart';
+import '../domain/radio_repository.dart';
 import '../domain/radio_session.dart';
 import '../domain/radio_station.dart';
 import 'flight_timing.dart';
@@ -29,6 +31,11 @@ class RadioController extends _$RadioController {
   /// stream, and with it the notification.
   Timer? _pause;
 
+  /// The breaks of the station on air, forgotten once it plays for a while
+  /// or the listener starts a flight.
+  int _breaks = 0;
+  Timer? _breakWindow;
+
   RadioAudioService get _audioService => ref.read(radioAudioServiceProvider);
 
   void _apply(RadioEvent event) => state = next(state, event);
@@ -39,9 +46,20 @@ class RadioController extends _$RadioController {
     var active = true;
     final statusSubscription = audio.playbackStatusStream.listen((status) {
       if (!active) return;
+      final before = state;
+      // Broken while silent (paused, or already closed): it must not play
+      // again by itself.
+      if (status == PlaybackStatus.error &&
+          before is OnAir &&
+          before.playback != OnAirPlayback.playing &&
+          before.playback != OnAirPlayback.buffering) {
+        unawaited(_audioService.stop());
+        return;
+      }
       _apply(PlaybackChanged(status));
       _watchStall();
       _watchPause();
+      if (status == PlaybackStatus.error && before is OnAir) _onBreak(before);
     });
     final trackSubscription = audio.trackTitleStream.listen((title) {
       if (!active) return;
@@ -57,6 +75,7 @@ class RadioController extends _$RadioController {
       active = false;
       _stall?.cancel();
       _pause?.cancel();
+      _breakWindow?.cancel();
       unawaited(pauseSubscription.cancel());
       _currentTuneToken = null;
       unawaited(statusSubscription.cancel());
@@ -125,15 +144,29 @@ class RadioController extends _$RadioController {
           now.station != station) {
         return;
       }
-      unawaited(
-        _fly(
-          () async => station,
-          retries: ref.read(flightTimingProvider).autoRetries,
-          kind: FlightKind.reconnect,
-        ),
-      );
+      unawaited(_reconnect(station, automatic: true));
     });
   }
+
+  /// A stream broke on air: reconnected at once, unless it keeps breaking.
+  void _onBreak(OnAir before) {
+    final timing = ref.read(flightTimingProvider);
+    _breaks++;
+    _breakWindow?.cancel();
+    if (_breaks > timing.autoRetries) {
+      unawaited(_audioService.stop());
+    } else {
+      unawaited(_reconnect(before.station, automatic: true));
+    }
+  }
+
+  Future<void> _reconnect(RadioStation station, {bool automatic = false}) =>
+      _fly(
+        () async => station,
+        retries: ref.read(flightTimingProvider).autoRetries,
+        kind: FlightKind.reconnect,
+        automatic: automatic,
+      );
 
   void _watchPause() {
     _pause?.cancel();
@@ -151,58 +184,78 @@ class RadioController extends _$RadioController {
   }
 
   /// One flight: every attempt lasts at least [FlightTiming.minimum] and
-  /// lands only once the station really plays.
+  /// lands only once the station really plays. An [automatic] one ignores
+  /// [retries] and keeps trying for [FlightTiming.reconnectWindow].
   Future<void> _fly(
     Future<RadioStation?> Function() pick, {
     required int retries,
     FlightKind kind = FlightKind.forward,
     RadioStation? target,
+    bool automatic = false,
   }) async {
     final token = Object();
     _currentTuneToken = token;
     _stall?.cancel();
     _pause?.cancel();
+    if (!automatic) _breaks = 0;
     bool current() => _currentTuneToken == token;
     final timing = ref.read(flightTimingProvider);
+    final clock = Stopwatch()..start();
 
     _apply(FlightStarted(kind, target: target));
     await _audioService.startTuningSound();
 
     for (var attempt = 0; current(); attempt++) {
       if (attempt > 0) _apply(const RetryStarted());
-      RadioStation? station;
-      try {
-        station = await _attempt(pick, timing, current);
-      } catch (_) {
-        station = null;
-      }
+      final (station, reason) = await _attempt(pick, timing, current);
       if (!current()) return;
       if (station != null) return _land(station, current);
 
       await _audioService.stop();
       if (!current()) return;
-      final retrying = attempt < retries;
+      final pause = automatic
+          ? timing.reconnectPause(attempt)
+          : timing.signalLostPause;
+      final retrying = automatic
+          ? clock.elapsed + pause < timing.reconnectWindow
+          : attempt < retries;
       if (!retrying) {
         await _audioService.stopTuningSound();
-        if (current()) _apply(const AttemptFailed(retrying: false));
+        if (current()) _apply(AttemptFailed(reason, retrying: false));
         return;
       }
-      _apply(const AttemptFailed(retrying: true));
-      await Future<void>.delayed(timing.signalLostPause);
+      _apply(AttemptFailed(reason, retrying: true));
+      // No minute of static in the ears while the network is away.
+      if (attempt >= timing.autoRetries) await _audioService.stopTuningSound();
+      if (!current()) return;
+      await Future<void>.delayed(pause);
     }
   }
 
-  Future<RadioStation> _attempt(
+  /// The station once it plays, or null and what went wrong.
+  Future<(RadioStation?, FlightFailure)> _attempt(
     Future<RadioStation?> Function() pick,
     FlightTiming timing,
     bool Function() current,
   ) async {
     var expired = false;
+    // What to blame if the attempt ends now: a timeout stops it at any step.
+    var reason = FlightFailure.network;
     bool alive() => current() && !expired;
     Future<RadioStation> connect() async {
-      final station = await pick();
-      if (station == null) throw StateError('No station found');
+      final RadioStation? station;
+      try {
+        station = await pick();
+      } catch (e) {
+        reason = e is CatalogException ? e.reason : FlightFailure.catalog;
+        rethrow;
+      }
+      if (station == null) {
+        reason = FlightFailure.noStation;
+        throw StateError('No station found');
+      }
       if (!alive()) throw StateError('Flight cancelled');
+      reason = FlightFailure.stream;
       await _audioService.playStation(station);
       if (!alive()) throw StateError('Flight cancelled');
       await _untilPlaying();
@@ -214,7 +267,9 @@ class RadioController extends _$RadioController {
         connect().timeout(timing.attemptTimeout),
         Future<void>.delayed(timing.minimum),
       ).wait;
-      return station;
+      return (station, reason);
+    } catch (_) {
+      return (null, reason);
     } finally {
       expired = true;
     }
@@ -244,6 +299,13 @@ class RadioController extends _$RadioController {
         trackTitle: _trackTitle,
       ),
     );
+    // From here, not from the break: reconnecting is not listening.
+    _breakWindow?.cancel();
+    if (_breaks == 0) return;
+    _breakWindow = Timer(
+      ref.read(flightTimingProvider).breakWindow,
+      () => _breaks = 0,
+    );
   }
 
   /// Resumes the station on air; once its stream has closed (a long pause,
@@ -251,15 +313,11 @@ class RadioController extends _$RadioController {
   Future<void> play() async {
     final session = state;
     if (session is! OnAir) return;
-    if (session.playback != OnAirPlayback.ended) {
-      return _audioService.play();
-    }
-    final station = session.station;
-    await _fly(
-      () async => station,
-      retries: ref.read(flightTimingProvider).autoRetries,
-      kind: FlightKind.reconnect,
-    );
+    return switch (session.playback) {
+      OnAirPlayback.ended ||
+      OnAirPlayback.broken => _reconnect(session.station),
+      _ => _audioService.play(),
+    };
   }
 
   Future<void> pause() async {

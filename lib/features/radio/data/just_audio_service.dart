@@ -10,23 +10,49 @@ import '../domain/radio_station.dart';
 import '../domain/station_input.dart';
 import '../../../app/platform/data/native_channel.dart';
 import '../domain/radio_media_session.dart';
+import 'call_audio.dart';
 
 class JustAudioService implements RadioAudioService {
-  JustAudioService({AudioPlayer? player, RadioMediaSession? mediaSession})
-    : _player = player ?? AudioPlayer(),
-      _mediaSession = mediaSession {
+  JustAudioService({
+    AudioPlayer? player,
+    RadioMediaSession? mediaSession,
+    CallAudio? callAudio,
+  }) : _player = player ?? createPlayer(),
+       _mediaSession = mediaSession,
+       _callAudio =
+           callAudio ??
+           (defaultTargetPlatform == TargetPlatform.android
+               ? CallAudio.android()
+               : null) {
     _initAudioSession();
     _subscribeToPlayerState();
     _subscribeToTitles();
   }
+
+  /// Interruptions are handled here: just_audio would resume at full volume,
+  /// while Bluetooth headphones are still in call mode.
+  static AudioPlayer createPlayer() => AudioPlayer(handleInterruptions: false);
 
   static const _tuningChannel = nativeChannel;
 
   /// The station rises while the static fades out on the native side.
   static const landingFade = Duration(milliseconds: 400);
   static const landingSteps = 8;
+
+  /// After a call the radio is back at once but softly: headphones may still
+  /// sound like a phone for a moment.
+  static const callFade = Duration(seconds: 4);
+  static const callFadeSteps = 40;
+  static const callFadeStart = 0.1;
   final AudioPlayer _player;
   final RadioMediaSession? _mediaSession;
+  final CallAudio? _callAudio;
+
+  /// Paused by an interruption, so to be resumed when it ends.
+  bool _interrupted = false;
+
+  /// The resume in progress.
+  Object? _resume;
   Object? _tuningSoundRequest;
   final _statusController = StreamController<PlaybackStatus>.broadcast();
   final _systemPauses = StreamController<void>.broadcast();
@@ -36,14 +62,11 @@ class JustAudioService implements RadioAudioService {
   PlaybackStatus _currentStatus = PlaybackStatus.idle;
   bool _muted = false, _ducked = false;
 
-  /// The landing fade in progress; a new flight cancels it.
+  /// The rise in progress, at [_level]; a new flight cancels it.
   Object? _fade;
+  double _level = 1;
 
-  double get _volume => _muted
-      ? 0
-      : _ducked
-      ? 0.2
-      : 1;
+  double get _volume => _muted ? 0 : (_ducked ? 0.2 : 1) * _level;
 
   @override
   Stream<PlaybackStatus> get playbackStatusStream => _statusController.stream;
@@ -95,8 +118,50 @@ class JustAudioService implements RadioAudioService {
         unawaited(_player.setVolume(_volume));
       case AudioInterruptionType.pause:
       case AudioInterruptionType.unknown:
-        if (event.begin) _systemPause();
+        if (event.begin) {
+          if (!_interrupted) _callAudio?.interruptionBegins();
+          final resumable = _interrupted || _player.playing;
+          _systemPause();
+          _interrupted = resumable;
+        } else if (event.type == AudioInterruptionType.pause) {
+          unawaited(_resumeAfterCall());
+        } else {
+          _forgetInterruption();
+        }
     }
+  }
+
+  Future<void> _resumeAfterCall() async {
+    if (!_interrupted) return;
+    final resume = Object();
+    _resume = resume;
+    final lingers = await _callAudio?.lingers() ?? false;
+    if (_resume != resume || _disposed) return;
+    _forgetInterruption();
+    if (lingers) unawaited(_riseAfterCall());
+    _startPlayback();
+  }
+
+  /// Up over [callFade]; the second half waits for clean audio.
+  Future<void> _riseAfterCall() async {
+    final fade = Object();
+    _fade = fade;
+    await _fadeTo(fade, callFadeStart);
+    for (var step = 1; step <= callFadeSteps; step++) {
+      if (step == callFadeSteps ~/ 2 + 1) await _callAudio?.cleared();
+      await Future<void>.delayed(callFade ~/ callFadeSteps);
+      final progress = step / callFadeSteps;
+      await _fadeTo(
+        fade,
+        callFadeStart + (1 - callFadeStart) * progress * progress,
+      );
+    }
+  }
+
+  /// Whoever plays, pauses or stops in the meantime has decided.
+  void _forgetInterruption() {
+    _interrupted = false;
+    _resume = null;
   }
 
   void _systemPause() {
@@ -105,15 +170,21 @@ class JustAudioService implements RadioAudioService {
   }
 
   void _subscribeToPlayerState() {
+    var wasPlaying = false;
     _subscriptions.add(
-      _player.playerStateStream.listen(
-        (state) {
-          final status = _mapPlayerState(state);
-          _updateStatus(status);
-        },
-        onError: (Object error) {
-          _updateStatus(PlaybackStatus.error);
-        },
+      _player.playerStateStream.listen((state) {
+        // The notification's keys reach the player directly.
+        if (state.playing && !wasPlaying) _forgetInterruption();
+        wasPlaying = state.playing;
+        _updateStatus(_mapPlayerState(state));
+      }),
+    );
+    // just_audio drops the errors from playerStateStream: a stream that
+    // breaks is reported only here.
+    _subscriptions.add(
+      _player.playbackEventStream.listen(
+        (_) {},
+        onError: (Object _) => _updateStatus(PlaybackStatus.error),
       ),
     );
   }
@@ -177,6 +248,7 @@ class JustAudioService implements RadioAudioService {
 
   @override
   Future<void> playStation(RadioStation station) async {
+    _forgetInterruption();
     try {
       _updateStatus(PlaybackStatus.buffering);
 
@@ -207,20 +279,21 @@ class JustAudioService implements RadioAudioService {
     final fade = Object();
     _fade = fade;
     _mediaSession?.showStation(station);
-    await _fadeStep(fade, 1);
+    await _fadeTo(fade, 1 / landingSteps);
     unawaited(_fadeIn(fade));
   }
 
   Future<void> _fadeIn(Object fade) async {
     for (var step = 2; step <= landingSteps; step++) {
       await Future<void>.delayed(landingFade ~/ landingSteps);
-      await _fadeStep(fade, step);
+      await _fadeTo(fade, step / landingSteps);
     }
   }
 
-  Future<void> _fadeStep(Object fade, int step) async {
+  Future<void> _fadeTo(Object fade, double level) async {
     if (_fade != fade || _disposed) return;
-    await _player.setVolume(_volume * step / landingSteps);
+    _level = level;
+    await _player.setVolume(_volume);
   }
 
   @override
@@ -243,6 +316,7 @@ class JustAudioService implements RadioAudioService {
 
   @override
   Future<void> pause() async {
+    _forgetInterruption();
     try {
       await stopTuningSound();
       await _player.pause();
@@ -253,6 +327,7 @@ class JustAudioService implements RadioAudioService {
 
   @override
   Future<void> stop() async {
+    _forgetInterruption();
     try {
       await _player.stop();
       _updateStatus(PlaybackStatus.idle);
@@ -266,6 +341,7 @@ class JustAudioService implements RadioAudioService {
     if (_disposed) return;
     _disposed = true;
     await stopTuningSound();
+    await _callAudio?.dispose();
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }

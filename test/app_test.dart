@@ -315,6 +315,57 @@ void main() {
       );
     },
   );
+  testWidgets('undo puts a removed favorite back in its place', (tester) async {
+    final favorites = MemoryFavorites()
+      ..items = [
+        for (final id in ['a', 'b', 'c'])
+          station.copyWith(id: id, name: 'Radio $id'),
+      ];
+    final audio = FakeAudioService();
+    addTearDown(audio.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          radioRepositoryProvider.overrideWithValue(FakeRadioRepository()),
+          radioAudioServiceProvider.overrideWithValue(audio),
+          favoritesRepositoryProvider.overrideWithValue(favorites),
+        ],
+        child: const StarterApp(locale: Locale('it')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('favorites-open')));
+    await tester.pumpAndSettle();
+    final rowOfB = find
+        .ancestor(
+          of: find.byKey(const ValueKey('favorite-play-b')),
+          matching: find.byType(Row),
+        )
+        .first;
+
+    await tester.tap(
+      find.descendant(
+        of: rowOfB,
+        matching: find.byTooltip('Rimuovi dai preferiti'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('favorite-play-b')), findsNothing);
+    expect(find.text('Radio rimossa dai preferiti'), findsOneWidget);
+    expect([for (final s in favorites.items) s.id], ['a', 'c']);
+
+    await tester.tap(find.widgetWithText(SnackBarAction, 'Annulla'));
+    await tester.pumpAndSettle();
+
+    expect([for (final s in favorites.items) s.id], ['a', 'b', 'c']);
+    expect(find.byKey(const ValueKey('favorite-play-b')), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('favorite-play-c'))).dy,
+      lessThan(
+        tester.getTopLeft(find.byKey(const ValueKey('favorite-play-b'))).dy,
+      ),
+    );
+  });
   testWidgets(
     'favorites button shows a list and keeps its count in the tooltip',
     (tester) async {

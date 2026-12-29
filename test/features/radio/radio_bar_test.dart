@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frequenza/app/config/app_localization.dart';
 import 'package:frequenza/features/favorites/application/favorites_providers.dart';
 import 'package:frequenza/features/radio/application/radio_controller.dart';
+import 'package:frequenza/features/radio/domain/flight_failure.dart';
 import 'package:frequenza/features/radio/domain/journey.dart';
 import 'package:frequenza/features/radio/domain/radio_session.dart';
 import 'package:frequenza/features/radio/domain/radio_station.dart';
@@ -141,10 +142,23 @@ void main() {
   });
 
   testWidgets('a failed flight: retry flies again', (tester) async {
-    await show(tester, const RadioSession.failed(Journey()));
+    await show(
+      tester,
+      const RadioSession.failed(Journey(), reason: FlightFailure.stream),
+    );
     expect(find.text('Nessun segnale'), findsOneWidget);
+    expect(find.text('Il volo non è riuscito'), findsOneWidget);
     await tester.tap(find.byTooltip('Riprova'));
     expect(radio.calls, ['tuneRandom']);
+  });
+
+  testWidgets('a flight failed without network says so', (tester) async {
+    await show(
+      tester,
+      const RadioSession.failed(Journey(), reason: FlightFailure.network),
+    );
+    expect(find.text('Nessun segnale'), findsOneWidget);
+    expect(find.text('Controlla la connessione'), findsOneWidget);
   });
 
   testWidgets('off: there is no bar', (tester) async {

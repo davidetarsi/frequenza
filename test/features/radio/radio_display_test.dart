@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frequenza/features/radio/domain/flight_failure.dart';
 import 'package:frequenza/features/radio/domain/journey.dart';
 import 'package:frequenza/features/radio/domain/radio_session.dart';
 import 'package:frequenza/features/radio/domain/track_title.dart';
@@ -59,6 +60,23 @@ void main() {
     expect(display.phase, FlightPhase.signalLost);
     expect(display.flying, isFalse);
     expect(display.knobKey, LocaleKeys.tuning);
+  });
+
+  test('a reconnection that takes long lets the listener tune away', () {
+    RadioDisplay reconnecting({int attempt = 0, bool signalLost = false}) =>
+        RadioDisplay.of(
+          RadioSession.flying(
+            const Journey(),
+            kind: FlightKind.reconnect,
+            attempt: attempt,
+            signalLost: signalLost,
+          ),
+        );
+
+    expect(reconnecting().knobEnabled, isFalse);
+    expect(reconnecting(signalLost: true).knobEnabled, isTrue);
+    expect(reconnecting(attempt: 1).knobEnabled, isTrue);
+    expect(reconnecting(attempt: 1).knobKey, LocaleKeys.tune);
   });
 
   test('on air shows the station and its controls', () {
@@ -124,7 +142,9 @@ void main() {
   });
 
   test('a failed flight offers retry', () {
-    final display = RadioDisplay.of(RadioSession.failed(journey));
+    final display = RadioDisplay.of(
+      RadioSession.failed(journey, reason: FlightFailure.stream),
+    );
     expect(display.title, const Translated(LocaleKeys.signalLost));
     expect(display.country, const Translated(LocaleKeys.worldAwaits));
     expect(display.statusKey, LocaleKeys.stationError);
@@ -134,6 +154,18 @@ void main() {
     expect(display.playKeyEnabled, isFalse);
     expect(display.saveEnabled, isFalse);
     expect(display.station, isNull);
+  });
+
+  test('only a missing network asks to check the connection', () {
+    for (final reason in FlightFailure.values) {
+      expect(
+        RadioDisplay.of(RadioSession.failed(journey, reason: reason)).statusKey,
+        reason == FlightFailure.network
+            ? LocaleKeys.checkConnection
+            : LocaleKeys.stationError,
+        reason: reason.name,
+      );
+    }
   });
 
   test('a station without a country says so', () {

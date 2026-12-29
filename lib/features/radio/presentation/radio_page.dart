@@ -1,5 +1,7 @@
 import '../../journey/presentation/country_name.dart';
 import '../../../app/localization/presentation/detail_text.dart';
+import '../../../app/preferences/application/app_hour_format.dart';
+import '../../../app/preferences/domain/app_preferences_repository.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -200,6 +202,9 @@ class RadioPage extends ConsumerWidget {
                     ? null
                     : LocalTimeText(
                         station: station,
+                        format:
+                            ref.watch(appHourFormatProvider).valueOrNull ??
+                            PreferredHours.h24,
                         stacked: !compact,
                         style: RadioCabinetDesign.statusText,
                       ),

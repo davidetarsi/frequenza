@@ -90,6 +90,11 @@ Curious about how something works? Just ask me or your LLM :) For lazy people li
 Found a station that never lands, or dreaming of a feature?
 [Open an issue](https://github.com/davidetarsi/frequenza/issues): every report helps.
 
+Want to write some code? Start from [CONTRIBUTING.md](CONTRIBUTING.md): it
+explains how to run the app and how to send a pull request. Issues labelled
+[`good first issue`](https://github.com/davidetarsi/frequenza/labels/good%20first%20issue)
+are a good place to begin.
+
 ## 🙏 Credits
 
 - [Radio Browser](https://www.radio-browser.info), the community directory of internet radio stations.

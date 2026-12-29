@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../favorites/application/favorites_controller.dart';
+import '../domain/journey.dart';
 import '../domain/radio_media_session.dart';
 import '../domain/radio_session.dart';
 import 'radio_controller.dart';
@@ -23,6 +24,7 @@ void radioNotification(Ref ref) {
     final favorites = ref.read(favoritesProvider).valueOrNull;
     session.showControls(
       flying: radio is Flying,
+      reconnecting: radio is Flying && radio.kind == FlightKind.reconnect,
       saved: radio is OnAir && favorites?.contains(radio.station.id) == true,
     );
   }

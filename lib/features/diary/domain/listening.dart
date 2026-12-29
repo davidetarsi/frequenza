@@ -21,7 +21,7 @@ sealed class Listening with _$Listening {
     @Default(0) int lastSeconds,
   }) = Counting;
 
-  /// The same station stalls (buffering, or a reconnect): the count stops
+  /// The same station stalls (buffering, broken, or a reconnect): the count stops
   /// at [stalledAt], and the listen waits [stallGrace] for it to play again.
   const factory Listening.stalled(
     RadioStation station, {
@@ -114,8 +114,9 @@ final class FinishListen extends ListenWrite {
 /// A listen is written from five seconds on.
 const minimumListenSeconds = 5;
 
-/// How long a stall on the same station may last without ending the listen.
-const stallGrace = Duration(seconds: 30);
+/// How long a stall on the same station may last without ending the listen:
+/// more than the longest automatic reconnection.
+const stallGrace = Duration(seconds: 90);
 
 typedef ListenStep = ({Listening state, List<ListenWrite> writes});
 
@@ -129,7 +130,7 @@ typedef ListenStep = ({Listening state, List<ListenWrite> writes});
 /// | Idle     | RadioChanged(plays S)                   | Counting | —                           |
 /// | Counting | ClockTicked, ≥ 5 s, not written         | Counting | StartListen                 |
 /// | Counting | ClockTicked, total changed, written     | Counting | UpdateListen                |
-/// | Counting | RadioChanged(same S buffering/reconnect)| Stalled  | —                           |
+/// | Counting | RadioChanged(S buffers/breaks/reconnects)| Stalled | —                           |
 /// | Stalled  | RadioChanged(plays S) within grace      | Counting | —                           |
 /// | Stalled  | ClockTicked past grace                  | Idle     | finish at the stall         |
 /// | Counting | RadioChanged(anything else)             | Idle or  | finish: StartListen first   |
@@ -174,7 +175,10 @@ Listening _start(RadioStation? playing, Duration now) => playing == null
     : Listening.counting(playing, since: now);
 
 bool _stalls(RadioSession session, RadioStation station) => switch (session) {
-  OnAir(playback: OnAirPlayback.buffering, station: final other) =>
+  OnAir(
+    playback: OnAirPlayback.buffering || OnAirPlayback.broken,
+    station: final other,
+  ) =>
     other.id == station.id,
   Flying(kind: FlightKind.reconnect) => true,
   _ => false,

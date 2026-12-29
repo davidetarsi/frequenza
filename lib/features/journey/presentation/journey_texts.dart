@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
+import '../../../app/preferences/domain/app_preferences_repository.dart';
 import '../../../l10n/locale_keys.g.dart';
 import '../../../ui/theme/app_motion.dart';
 import '../../../ui/theme/travel_radio_design.dart';
@@ -117,11 +118,13 @@ class LocalTimeText extends StatefulWidget {
   const LocalTimeText({
     super.key,
     required this.station,
+    required this.format,
     required this.style,
     this.stacked = true,
   });
 
   final RadioStation station;
+  final PreferredHours format;
   final TextStyle style;
 
   /// The «local time» label above the time; false shows a clock icon
@@ -157,14 +160,18 @@ class _LocalTimeTextState extends State<LocalTimeText> {
 
   @override
   Widget build(BuildContext context) {
-    final time = localTimeOf(widget.station, DateTime.now().toUtc());
+    final time = localTimeOf(
+      widget.station,
+      DateTime.now().toUtc(),
+      format: widget.format,
+    );
     if (time == null) return const SizedBox.shrink();
     final shown = time.approximate
         ? LocaleKeys.approximateTime.tr(
             context: context,
-            namedArgs: {'time': time.hhmm},
+            namedArgs: {'time': time.time},
           )
-        : time.hhmm;
+        : time.time;
     return Semantics(
       label: LocaleKeys.localTime.tr(context: context, args: [shown]),
       child: ExcludeSemantics(

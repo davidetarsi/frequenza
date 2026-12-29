@@ -3,6 +3,7 @@ import 'package:frequenza/features/analytics/domain/app_event.dart';
 import 'package:frequenza/features/diary/domain/diary_flight.dart';
 import 'package:frequenza/features/diary/domain/diary_period.dart';
 import 'package:frequenza/features/diary/domain/diary_summary.dart';
+import 'package:frequenza/features/radio/domain/flight_failure.dart';
 import 'package:frequenza/features/radio/domain/journey.dart';
 import 'package:frequenza/features/radio/domain/radio_station.dart';
 import 'package:frequenza/features/songs/domain/song_search.dart';
@@ -30,6 +31,21 @@ void main() {
         'station': 'Radio 1',
         'codec': 'MP3',
         'attempts': 2,
+      }),
+    );
+  });
+
+  test('a failed flight carries kind, attempts and reason', () {
+    expect(
+      AppEvent.flightFailed(
+        kind: FlightKind.forward,
+        attempts: 3,
+        reason: FlightFailure.noStation,
+      ),
+      const AppEvent('flight_failed', {
+        'kind': 'forward',
+        'attempts': 3,
+        'reason': 'no_station',
       }),
     );
   });
@@ -65,7 +81,11 @@ void main() {
         AppEvent.welcomeCompleted(),
         AppEvent.flightStarted(FlightKind.forward),
         AppEvent.flightLanded(station, kind: FlightKind.forward, attempts: 1),
-        AppEvent.flightFailed(kind: FlightKind.reconnect, attempts: 3),
+        AppEvent.flightFailed(
+          kind: FlightKind.reconnect,
+          attempts: 3,
+          reason: FlightFailure.network,
+        ),
         AppEvent.playbackBroken(station),
         AppEvent.favoriteAdded(station),
         AppEvent.favoriteRemoved(station),
@@ -107,6 +127,10 @@ void main() {
       '2m-10m',
       for (final period in DiaryPeriod.values) period.name,
       'unvisited',
+      'network',
+      'catalog',
+      'no_station',
+      'stream',
       'top_station',
       'country_station',
       'random_in_country',
@@ -115,7 +139,12 @@ void main() {
       AppEvent.appOpened(firstOpen: false),
       AppEvent.flightStarted(FlightKind.back),
       AppEvent.flightLanded(station, kind: FlightKind.forward, attempts: 4),
-      AppEvent.flightFailed(kind: FlightKind.forward, attempts: 2),
+      for (final reason in FlightFailure.values)
+        AppEvent.flightFailed(
+          kind: FlightKind.forward,
+          attempts: 2,
+          reason: reason,
+        ),
       AppEvent.playbackBroken(station),
       AppEvent.favoriteAdded(station),
       AppEvent.songSaved(station),

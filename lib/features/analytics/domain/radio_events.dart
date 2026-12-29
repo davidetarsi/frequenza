@@ -26,8 +26,12 @@ List<AppEvent> radioEvents(RadioSession before, RadioSession after) {
         kind: flight.kind,
         attempts: flight.attempt + 1,
       ),
-    if ((before, after) case (Flying flight, Failed()))
-      AppEvent.flightFailed(kind: flight.kind, attempts: flight.attempt + 1),
+    if ((before, after) case (Flying flight, Failed(:final reason)))
+      AppEvent.flightFailed(
+        kind: flight.kind,
+        attempts: flight.attempt + 1,
+        reason: reason,
+      ),
     if ((before, after) case (
       OnAir(playback: != OnAirPlayback.broken),
       OnAir(playback: OnAirPlayback.broken, :final station),

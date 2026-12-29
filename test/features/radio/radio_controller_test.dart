@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frequenza/features/journey/domain/geo_point.dart';
 import 'package:frequenza/features/journey/domain/station_place.dart';
 import 'package:frequenza/features/radio/application/flight_timing.dart';
+import 'package:frequenza/features/radio/domain/flight_failure.dart';
 import 'package:frequenza/features/radio/domain/radio_audio_service.dart';
 import 'package:frequenza/features/radio/application/radio_controller.dart';
 import 'package:frequenza/features/radio/application/radio_providers.dart';
@@ -92,15 +93,26 @@ class FakeAudioService implements RadioAudioService {
   /// The title each station sends as soon as it connects, by id.
   final titlesOnConnect = <String, String>{};
 
+  /// When set, every stream fails to load: playStation throws it.
+  Object? loadError;
+
+  /// When true, every stream breaks right after it starts buffering.
+  var breaksOnConnect = false;
+
   @override
   Future<void> playStation(RadioStation station) async {
     lastPlayedStation = station;
     played.add(station);
+    if (loadError != null) throw loadError!;
     trackTitles.add(null);
     final title = titlesOnConnect[station.id];
     if (title != null) trackTitles.add(title);
     emitStatus(PlaybackStatus.buffering);
-    if (autoPlay) emitStatus(PlaybackStatus.playing);
+    if (breaksOnConnect) {
+      emitStatus(PlaybackStatus.error);
+    } else if (autoPlay) {
+      emitStatus(PlaybackStatus.playing);
+    }
   }
 
   final landed = <RadioStation>[];
@@ -138,6 +150,8 @@ const fastFlights = FlightTiming(
   signalLostPause: Duration(milliseconds: 10),
   stallTimeout: Duration(milliseconds: 100),
   pauseTimeout: Duration(milliseconds: 100),
+  breakWindow: Duration(milliseconds: 300),
+  reconnectWindow: Duration(milliseconds: 500),
 );
 
 Future<void> wait(int milliseconds) =>
@@ -253,6 +267,225 @@ void main() {
 
       expect(audioService.played, [testStation]);
       expect(container.read(radioControllerProvider), isOff);
+    });
+
+    group('a stream that breaks', () {
+      setUp(() async {
+        repository.stationToReturn = testStation;
+        await controller.tuneRandom();
+      });
+
+      test('reconnects at once', () async {
+        final trips = container.read(radioControllerProvider).trips;
+
+        audioService.emitStatus(PlaybackStatus.error);
+        await pumpEventQueue();
+        expect(container.read(radioControllerProvider), isA<Flying>());
+        await wait(90);
+
+        final state = container.read(radioControllerProvider);
+        expect(audioService.played, [testStation, testStation]);
+        expect(state, isOnAir(OnAirPlayback.playing));
+        expect(state.trips, trips, reason: 'a reconnect is not a new trip');
+        expect(audioService.stops, 0);
+      });
+
+      test('keeps trying the same station until the network is back', () async {
+        audioService.loadError = Exception('offline');
+        audioService.emitStatus(PlaybackStatus.error);
+        await wait(250);
+        expect(container.read(radioControllerProvider), isA<Flying>());
+        expect(audioService.played.length, greaterThan(4));
+
+        audioService.loadError = null;
+        await wait(250);
+
+        expect(audioService.played.toSet(), {testStation});
+        expect(repository.randomCalls, 1);
+        expect(
+          container.read(radioControllerProvider),
+          isOnAir(OnAirPlayback.playing),
+        );
+      });
+
+      test('a long wait for the network is silent', () async {
+        audioService.loadError = Exception('offline');
+        audioService.emitStatus(PlaybackStatus.error);
+        await wait(5);
+        expect(audioService.tuningSoundActive, isTrue);
+        await wait(245);
+
+        expect(container.read(radioControllerProvider), isA<Flying>());
+        expect(audioService.tuningSoundActive, isFalse);
+      });
+
+      test('gives up when the network stays away', () async {
+        audioService.loadError = Exception('offline');
+        audioService.emitStatus(PlaybackStatus.error);
+        await wait(700);
+
+        final tries = audioService.played.length;
+        expect(container.read(radioControllerProvider), isA<Failed>());
+        expect(audioService.tuningSoundActive, isFalse);
+        await wait(300);
+        expect(audioService.played, hasLength(tries));
+      });
+
+      test('another station ends the reconnection', () async {
+        const other = RadioStation(
+          id: 'station-2',
+          name: 'Second Radio',
+          streamUrl: 'https://stream.test/second.mp3',
+          country: 'France',
+          countryCode: 'FR',
+        );
+        audioService.loadError = Exception('offline');
+        audioService.emitStatus(PlaybackStatus.error);
+        await wait(150);
+        audioService.loadError = null;
+        repository.stationToReturn = other;
+        await controller.tuneRandom();
+        await wait(400);
+
+        expect(container.read(radioControllerProvider).station, other);
+        expect(audioService.played.last, other);
+      });
+
+      test('stays broken once it keeps breaking', () async {
+        for (var i = 0; i < 3; i++) {
+          audioService.emitStatus(PlaybackStatus.error);
+          await wait(90);
+        }
+
+        expect(audioService.played, hasLength(3));
+        expect(audioService.stops, 1);
+        expect(
+          container.read(radioControllerProvider),
+          isOnAir(OnAirPlayback.broken),
+        );
+      });
+
+      test('reconnects again after playing for a while', () async {
+        for (var i = 0; i < 3; i++) {
+          audioService.emitStatus(PlaybackStatus.error);
+          await wait(400);
+        }
+
+        expect(audioService.played, hasLength(4));
+        expect(
+          container.read(radioControllerProvider),
+          isOnAir(OnAirPlayback.playing),
+        );
+      });
+
+      test('counts the breaks from zero after the listener retries', () async {
+        for (var i = 0; i < 3; i++) {
+          audioService.emitStatus(PlaybackStatus.error);
+          await wait(90);
+        }
+        await controller.play();
+        audioService.emitStatus(PlaybackStatus.error);
+        await wait(90);
+
+        expect(audioService.played, hasLength(5));
+        expect(
+          container.read(radioControllerProvider),
+          isOnAir(OnAirPlayback.playing),
+        );
+      });
+
+      test('counts the breaks from zero after the radio is off', () async {
+        for (var i = 0; i < 2; i++) {
+          audioService.emitStatus(PlaybackStatus.error);
+          await wait(90);
+        }
+        await controller.stop();
+        await controller.tuneBack();
+        audioService.emitStatus(PlaybackStatus.error);
+        await wait(90);
+
+        expect(
+          container.read(radioControllerProvider),
+          isOnAir(OnAirPlayback.playing),
+        );
+      });
+
+      test('counts the breaks from zero after back retries a lost '
+          'signal', () async {
+        audioService.emitStatus(PlaybackStatus.error);
+        await wait(90);
+        audioService.autoPlay = false;
+        audioService.emitStatus(PlaybackStatus.error);
+        await wait(1500);
+        expect(container.read(radioControllerProvider), isA<Failed>());
+
+        audioService.autoPlay = true;
+        await controller.tuneBack();
+        audioService.emitStatus(PlaybackStatus.error);
+        await wait(90);
+
+        expect(
+          container.read(radioControllerProvider),
+          isOnAir(OnAirPlayback.playing),
+        );
+      });
+
+      test('the time spent reconnecting is not listening', () async {
+        final slow = ProviderContainer(
+          overrides: [
+            radioRepositoryProvider.overrideWithValue(repository),
+            radioAudioServiceProvider.overrideWithValue(audioService),
+            flightTimingProvider.overrideWithValue(
+              const FlightTiming(
+                minimum: Duration(milliseconds: 250),
+                breakWindow: Duration(milliseconds: 300),
+              ),
+            ),
+          ],
+        );
+        addTearDown(slow.dispose);
+        container.dispose();
+        slow.listen(radioControllerProvider, (_, _) {});
+        await slow.read(radioControllerProvider.notifier).tuneRandom();
+
+        // 250 ms of flight and 150 of music: never a whole window.
+        for (var i = 0; i < 3; i++) {
+          audioService.emitStatus(PlaybackStatus.error);
+          await wait(400);
+        }
+
+        expect(
+          slow.read(radioControllerProvider),
+          isOnAir(OnAirPlayback.broken),
+        );
+      });
+
+      test('once closed does not play again', () async {
+        audioService.emitStatus(PlaybackStatus.idle);
+        await pumpEventQueue();
+        audioService.emitStatus(PlaybackStatus.error);
+        await wait(90);
+
+        expect(audioService.played, [testStation]);
+        expect(
+          container.read(radioControllerProvider),
+          isOnAir(OnAirPlayback.ended),
+        );
+      });
+
+      test('while paused closes instead of playing again', () async {
+        await controller.pause();
+        await pumpEventQueue();
+
+        audioService.emitStatus(PlaybackStatus.error);
+        await wait(90);
+
+        expect(audioService.played, [testStation]);
+        expect(
+          container.read(radioControllerProvider),
+          isOnAir(OnAirPlayback.ended),
+        );
+      });
     });
 
     test('tuneRandom fetches station and starts playback', () async {
@@ -384,6 +617,99 @@ void main() {
       expect(repository.avoids.first, isNot(contains('station-1')));
       expect(repository.avoids[1], contains('station-1'));
       expect(repository.avoids[2], contains('station-1'));
+    });
+
+    // A stream that fails fails at once: the flight must not wait for the
+    // attempt timeout. Three attempts by timeout would take 3 × 300 ms.
+    final timeoutsOfThreeAttempts = fastFlights.attemptTimeout * 3;
+
+    test('a stream that cannot load fails fast after three tries', () async {
+      audioService.loadError = Exception('Source error');
+      repository.stationToReturn = testStation;
+      final clock = Stopwatch()..start();
+
+      await controller.tuneRandom();
+
+      expect(clock.elapsed, lessThan(timeoutsOfThreeAttempts));
+      expect(repository.randomCalls, 3);
+      expect(audioService.played, hasLength(3));
+      expect(read(), isFailedFor(FlightFailure.stream));
+      expect(audioService.tuningSoundActive, isFalse);
+      expect(audioService.landed, isEmpty);
+    });
+
+    test(
+      'a stream that breaks while buffering fails fast after three tries',
+      () async {
+        audioService.breaksOnConnect = true;
+        repository.stationToReturn = testStation;
+        final clock = Stopwatch()..start();
+
+        await controller.tuneRandom();
+
+        expect(clock.elapsed, lessThan(timeoutsOfThreeAttempts));
+        expect(repository.randomCalls, 3);
+        expect(audioService.played, hasLength(3));
+        expect(read(), isFailedFor(FlightFailure.stream));
+        expect(audioService.tuningSoundActive, isFalse);
+        expect(audioService.landed, isEmpty);
+      },
+    );
+
+    group('a failed flight says why', () {
+      for (final reason in [FlightFailure.network, FlightFailure.catalog]) {
+        test('the catalog fails: ${reason.name}', () async {
+          repository.errorToThrow = CatalogException(reason, 'test');
+          await controller.tuneRandom();
+          expect(read(), isFailedFor(reason));
+        });
+      }
+
+      test('the catalog breaks in an unknown way: catalog', () async {
+        repository.errorToThrow = Exception('Unexpected');
+        await controller.tuneRandom();
+        expect(read(), isFailedFor(FlightFailure.catalog));
+      });
+
+      test('the catalog never answers: network', () async {
+        repository.pendingStation = Completer<RadioStation?>();
+        await controller.tuneRandom();
+        expect(read(), isFailedFor(FlightFailure.network));
+      });
+
+      test('no station found: noStation', () async {
+        await controller.tuneRandom();
+        expect(read(), isFailedFor(FlightFailure.noStation));
+      });
+
+      test('the station never plays: stream', () async {
+        audioService.autoPlay = false;
+        repository.stationToReturn = testStation;
+        await controller.tuneRandom();
+        expect(read(), isFailedFor(FlightFailure.stream));
+      });
+
+      test('the stream breaks: stream', () async {
+        audioService.autoPlay = false;
+        final flight = controller.tuneTo(testStation);
+        await wait(20);
+        audioService.emitStatus(PlaybackStatus.error);
+        await flight;
+        expect(read(), isFailedFor(FlightFailure.stream));
+      });
+
+      test('the last attempt decides', () async {
+        audioService.autoPlay = false;
+        repository.stationToReturn = testStation;
+        final flight = controller.tuneRandom();
+        await wait(20);
+        repository.errorToThrow = const CatalogException(
+          FlightFailure.network,
+          'test',
+        );
+        await flight;
+        expect(read(), isFailedFor(FlightFailure.network));
+      });
     });
 
     test('favorite does not retry', () async {

@@ -79,14 +79,23 @@ class CiTest(unittest.TestCase):
         self.assertIn('bash tool/check.sh', commands)
         self.assertIn('git diff --exit-code', commands)
 
-    def test_bump_never_checks_out_pr_code(self):
+    def test_bump_takes_the_version_script_from_main(self):
         workflow = load('bump_version.yml')
-        self.assertIn('pull_request_target', workflow['on'])
-        for step in steps(workflow):
-            if step.get('uses', '').startswith('actions/checkout@'):
-                ref = str(step.get('with', {}).get('ref', ''))
-                self.assertNotIn('head', ref)
-                self.assertNotIn('pull_request', ref)
+        # GitHub blocca pull_request_target sui repository pubblici.
+        self.assertEqual(list(workflow['on']), ['pull_request'])
+        checkouts = [s for s in steps(workflow)
+                     if s.get('uses', '').startswith('actions/checkout@')]
+        self.assertEqual(len(checkouts), 1)
+        # Senza ref si scaricherebbe il codice della PR.
+        self.assertEqual(checkouts[0]['with']['ref'], '${{ github.event.pull_request.base.sha }}')
+
+    def test_bump_runs_one_at_a_time_on_the_branch_tip(self):
+        workflow = load('bump_version.yml')
+        self.assertIn('github.event.pull_request.number', workflow['concurrency']['group'])
+        self.assertFalse(workflow['concurrency']['cancel-in-progress'])
+        script = step_using(workflow, 'actions/github-script')['with']['script']
+        self.assertIn('readPubspec(pr.head.ref)', script)
+        self.assertNotIn('pr.head.sha', script)
 
 
 @SKIP

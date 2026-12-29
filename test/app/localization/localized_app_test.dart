@@ -49,7 +49,11 @@ class LocalSession implements RadioMediaSession {
   @override
   void showFlight() {}
   @override
-  void showControls({required bool flying, required bool saved}) {}
+  void showControls({
+    required bool flying,
+    required bool saved,
+    bool reconnecting = false,
+  }) {}
 }
 
 void main() {

@@ -509,3 +509,32 @@ Branch `feat/informazioni-e-vite`, sopra `feat/suono-sintonia`.
 - Sagome offline da Natural Earth 1:50m, con la stessa divisione dei territori già usata nell'atlante. Nuovo generatore `tool/world_atlas/outlines.py`, richiamato da `generate.sh`; coordinate semplificate e codificate a delta, circa 274 KB complessivi. Decodifica e tracciati memorizzati al primo utilizzo. Gestiti paesi piccoli, linea del cambio data e dati mancanti (restano mondo e rotta). Nessuna richiesta di rete aggiuntiva.
 - Movimento ridotto: inquadratura finale immediata, senza zoom né disegno animato. Prove native di Brasile e Giappone catturate per l'anteprima; sagome offline verificate anche per Singapore, Fiji, Russia e Guyana francese. Controllo completo `bash tool/check.sh` superato con 462 test Flutter, analisi statica pulita e controlli Node/Python verdi. Dopo una rifinitura per il ritorno dal background su una stazione senza posizione, ripetuti analisi e 34 test mirati dell’atlante/mappa, tutti verdi. Anteprima GIF nativa di 10,6 secondi disponibile nel workspace, fuori dal repository.
 - Prossimo passo: giudizio di Davide sul movimento e collaudo della fluidità su telefono. Cartolina, foto e collezione restano nella fase successiva. Davide ha approvato l’anteprima e richiesto il merge in `develop`.
+
+## Stream che cade a metà ascolto — 27 dicembre 2026
+
+- `just_audio` toglie gli errori da `playerStateStream`: il servizio ora li legge da `playbackEventStream`, quindi arrivano allo stato della radio.
+- Se lo stream cade mentre suona, la stazione si ricollega subito. Alla terza caduta senza un minuto di fila in onda (`breakWindow`, contato da quando la stazione riparte) si ferma e mostra «Riprova». Se cade mentre è in pausa si chiude, senza ripartire da sola.
+- Il 28 dicembre la riconnessione automatica è diventata più paziente: riprova la stessa stazione per circa un minuto (`FlightTiming.reconnectWindow`), con pause che raddoppiano da 0,9 a 10 secondi, invece di 3 tentativi in pochi secondi. Il fruscio si ferma dopo il terzo tentativo fallito. Intanto dalla manopola si può cambiare stazione, e la pausa dalla notifica ferma la radio: durante uno stallo o una riconnessione la notifica risulta `ready`, perché con `buffering` o `loading` Android mostra una rotellina al posto del tasto. Manopola, Preferiti e Indietro restano com'erano. Il diario aspetta 90 secondi invece di 30 (`stallGrace`), così l'ascolto resta una voce sola.
+- La notifica non esce più dal primo piano a ogni errore, ma solo quando la radio si ferma davvero: rientrarci dal background può essere vietato da Android.
+- **Da provare sul telefono:** radio accesa, schermo spento, modalità aereo per 15 e poi per 40 secondi, poi rete di nuovo attiva. La radio deve ripartire, oppure fermarsi con «Riprova»; nel logcat non deve comparire `ForegroundServiceStartNotAllowedException`.
+
+## Aumento automatico della versione — 27 dicembre 2026
+
+- Dal 4 dicembre il workflow `bump_version.yml` non partiva più: GitHub blocca `pull_request_target` sui repository pubblici. Ora usa `pull_request`; `version.cjs` viene da `main`, il workflow dal branch della PR (solo branch di questo repository, mai i fork).
+- Le esecuzioni della stessa PR vanno una alla volta e leggono la punta del branch: prima due partenze insieme si pestavano i piedi.
+- Da verificare su GitHub alla prossima PR verso `main` con un'etichetta `version:*`: la correzione vale solo quando questo branch è in `develop`.
+
+## Formato ore — 27 dicembre 2026
+
+- Richiesta di Davide: nelle impostazioni la voce «Formato ore», dopo la lingua, con 24 ore (predefinito) e 12 ore. Con 12 ore l'ora locale della stazione è scritta come `6:05 PM`; con 24 resta `18:05`.
+- Preferenza `app.hourFormat` nello stesso archivio di tema e lingua. Il display cambia subito, senza toccare l'ascolto. Informativa aggiornata: il formato ore è tra le impostazioni locali.
+- **Da provare sul telefono:** l'ora in base 12 nel display, con testo di sistema grande.
+
+## Audio pulito dopo un vocale — 28 dicembre 2026
+
+- Segnalazione di Davide: con le cuffie Bluetooth, dopo aver registrato un vocale in un'altra app, la radio ripartiva per qualche secondo con l'audio da telefonata. Causa probabile: `just_audio` riparte appena il sistema glielo permette, mentre le cuffie sono ancora in modalità chiamata.
+- Il player nasce con `handleInterruptions: false` (`JustAudioService.createPlayer`) e la ripartenza è di `JustAudioService`.
+- Aspettare in silenzio la fine della modalità chiamata non va: Davide sentiva 1-2 secondi vuoti. La radio riparte appena l'altra app lascia l'audio; se le cuffie erano in modalità chiamata, o il telefono lo è ancora, parte dal 10% del volume e sale in 4 secondi (erano 20% e 2,5: con le Sony XM5 di Davide aiutava poco).
+- La seconda metà della salita (sopra il 30% circa) aspetta `CallAudio.cleared()`: canale Bluetooth delle chiamate chiuso da 0,5 secondi, telefono fuori dalla chiamata e, da Android 13, musica sul suo canale (`musicOnCallRoute`). Al massimo 5 secondi. Il cambio interno alle cuffie non è leggibile.
+- Prova di Davide con le Sony XM5: dopo un vocale WhatsApp l'audio pulito arriva dopo circa 6 secondi, e con Spotify il tempo è lo stesso. Dopo una telefonata invece torna subito. Il ritardo quindi non è dell'app: la dissolvenza può solo coprirlo.
+- **Da provare sul telefono con cuffie Bluetooth:** vocale inviato e vocale eliminato mentre la radio suona, due vocali di fila, telefonata.

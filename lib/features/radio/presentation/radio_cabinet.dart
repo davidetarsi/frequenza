@@ -64,8 +64,6 @@ class RadioCabinet extends StatelessWidget {
     this.onDetailTap,
     this.onDetailLongPress,
     this.detailAction,
-    this.dialTurns = 0,
-    this.dialGlow = 0,
     this.screenKey,
     this.dialKey,
     this.onScreenTap,
@@ -84,14 +82,6 @@ class RadioCabinet extends StatelessWidget {
   /// itself carries [screenLabelSemantics] for screen readers.
   final String? screenLabel, screenLabelSemantics;
   final String country, station, detail, status, knobLabel, tuneLabel;
-
-  /// How far the dial is turned, in full turns: only the welcome demo
-  /// turns it.
-  final double dialTurns;
-
-  /// A halo around the dial, from 0 to 1: the welcome page breathes it to
-  /// invite a tap.
-  final double dialGlow;
 
   /// Shown after [country] and never cut: the country shrinks instead.
   final String? countryDetail;
@@ -404,8 +394,6 @@ class RadioCabinet extends StatelessWidget {
                 label: tuneLabel,
                 onTap: onTune,
                 diameter: diameter,
-                turns: dialTurns,
-                glow: dialGlow,
               ),
               SizedBox(height: metrics.dialLabelGap),
               SizedBox(
@@ -751,15 +739,11 @@ class _TuningDial extends StatelessWidget {
     required this.label,
     required this.onTap,
     required this.diameter,
-    required this.turns,
-    required this.glow,
   });
   final TravelRadioPalette palette;
   final String label;
   final VoidCallback? onTap;
   final double diameter;
-  final double turns;
-  final double glow;
   @override
   Widget build(BuildContext context) {
     final face = Ink(
@@ -813,49 +797,31 @@ class _TuningDial extends StatelessWidget {
       enabled: onTap != null,
       onTap: onTap,
       child: ExcludeSemantics(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            boxShadow: [
-              if (glow > 0)
-                BoxShadow(
-                  color: TravelRadioPalette.accent.withValues(
-                    alpha: RadioCabinetDesign.dialGlowOpacity * glow,
-                  ),
-                  blurRadius: RadioCabinetDesign.dialGlowBlur,
-                  spreadRadius: RadioCabinetDesign.dialGlowSpread * glow,
-                ),
-            ],
-          ),
-          child: SizedBox.square(
-            dimension: diameter,
-            child: CustomPaint(
-              key: const ValueKey('radio-dial-face'),
-              painter: _DialTicks(palette.trim),
-              child: Padding(
-                padding: const EdgeInsets.all(RadioCabinetDesign.dialTickInset),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: palette.ink.withValues(
-                          alpha: RadioCabinetDesign.dialShadowOpacity,
-                        ),
-                        blurRadius: RadioCabinetDesign.dialShadowBlur,
-                        offset: RadioCabinetDesign.dialShadowOffset,
+        child: SizedBox.square(
+          dimension: diameter,
+          child: CustomPaint(
+            key: const ValueKey('radio-dial-face'),
+            painter: _DialTicks(palette.trim),
+            child: Padding(
+              padding: const EdgeInsets.all(RadioCabinetDesign.dialTickInset),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: palette.ink.withValues(
+                        alpha: RadioCabinetDesign.dialShadowOpacity,
                       ),
-                    ],
-                  ),
-                  child: Material(
-                    color: TravelRadioPalette.hardware,
-                    shape: const CircleBorder(),
-                    clipBehavior: Clip.antiAlias,
-                    child: Transform.rotate(
-                      angle: turns * 2 * math.pi,
-                      child: face,
+                      blurRadius: RadioCabinetDesign.dialShadowBlur,
+                      offset: RadioCabinetDesign.dialShadowOffset,
                     ),
-                  ),
+                  ],
+                ),
+                child: Material(
+                  color: TravelRadioPalette.hardware,
+                  shape: const CircleBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: face,
                 ),
               ),
             ),

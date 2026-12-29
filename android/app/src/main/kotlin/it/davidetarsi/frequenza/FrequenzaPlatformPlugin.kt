@@ -2,7 +2,9 @@ package it.davidetarsi.frequenza
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.MediaPlayer
 import android.media.AudioManager
 import android.os.Build
@@ -83,6 +85,8 @@ class FrequenzaPlatformPlugin : FlutterPlugin {
                         result.success(null)
                     }
                 }
+                // Dopo un vocale le cuffie Bluetooth possono essere ancora sul canale delle chiamate.
+                "musicOnCallRoute" -> result.success(musicOnCallRoute(context))
                 // Le app di musica in cui cercare una canzone salvata.
                 "installedApps" -> {
                     val packages = (call.arguments as? List<*>).orEmpty().filterIsInstance<String>()
@@ -118,6 +122,18 @@ class FrequenzaPlatformPlugin : FlutterPlugin {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    // Prima di Android 13 il sistema non dice dove manda la musica.
+    private fun musicOnCallRoute(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        val music = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
+        return context.getSystemService(AudioManager::class.java)
+            ?.getAudioDevicesForAttributes(music)
+            ?.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO } ?: false
     }
 
     // Ogni volo parte da un punto diverso del fruscio, così non suona mai uguale.

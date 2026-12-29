@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show Locale;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,12 +10,15 @@ import 'package:frequenza/features/analytics/application/analytics_providers.dar
 import 'package:frequenza/features/analytics/data/tgram_analytics.dart';
 import 'package:frequenza/features/analytics/domain/analytics.dart';
 import 'package:frequenza/features/analytics/domain/app_event.dart';
+import 'package:frequenza/features/radio/domain/flight_failure.dart';
+import 'package:frequenza/features/radio/domain/journey.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:tgram_analytics/tgram_analytics.dart';
 
+import '../radio/radio_notification_test.dart' show numbered;
 import '../welcome/welcome_seen_test.dart' show BrokenStore;
 
 /// Preferences in memory whose writes fail while [failWrites] is true.
@@ -59,9 +63,11 @@ void main() {
   ProviderContainer container({
     AnalyticsKeys keys = complete,
     http.Client? client,
+    String phoneLocale = 'de-AT',
   }) {
     final container = ProviderContainer(
       overrides: [
+        phoneLocaleProvider.overrideWithValue(phoneLocale),
         analyticsKeysProvider.overrideWithValue(keys),
         analyticsHttpClientProvider.overrideWithValue(client ?? server()),
       ],
@@ -180,6 +186,59 @@ void main() {
     final properties = sent(requests.single)['properties'] as Map;
     expect(properties['app_version'], '0.4.0+5');
     expect(properties['locale'], 'it');
+  });
+
+  test('only the welcome and the failures carry the phone language', () async {
+    final c = container(client: server());
+    final analytics = await loaded(c);
+    final events = {
+      AppEvent.welcomeCompleted(): 'de-AT',
+      AppEvent.flightFailed(
+        kind: FlightKind.forward,
+        attempts: 3,
+        reason: FlightFailure.network,
+      ): 'de-AT',
+      AppEvent.playbackBroken(numbered(1)): 'de-AT',
+      AppEvent.appOpened(firstOpen: true): null,
+      AppEvent.flightStarted(FlightKind.forward): null,
+      AppEvent.favoriteAdded(numbered(1)): null,
+      AppEvent.songCopied(): null,
+    };
+    events.keys.forEach(analytics.track);
+    await settle();
+    expect(
+      {
+        for (final request in requests)
+          sent(request)['event_name']: switch (sent(request)['properties']) {
+            final Map<String, Object?> properties => properties['phone_locale'],
+            _ => null,
+          },
+      },
+      {for (final MapEntry(:key, :value) in events.entries) key.name: value},
+    );
+  });
+
+  test('an unknown phone language is not sent', () async {
+    final c = container(client: server(), phoneLocale: '');
+    (await loaded(c)).track(AppEvent.welcomeCompleted());
+    await settle();
+    expect(requests.single.body, isNot(contains('phone_locale')));
+  });
+
+  test('the phone language keeps only language and region', () {
+    expect(phoneLocaleTag(const Locale('de', 'AT')), 'de-AT');
+    expect(phoneLocaleTag(const Locale('eo')), 'eo');
+    expect(
+      phoneLocaleTag(
+        const Locale.fromSubtags(
+          languageCode: 'zh',
+          scriptCode: 'Hant',
+          countryCode: 'TW',
+        ),
+      ),
+      'zh-TW',
+    );
+    expect(phoneLocaleTag(const Locale('und')), '');
   });
 
   test('statistics turned on later still carry the launch details', () async {

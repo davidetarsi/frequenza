@@ -15,6 +15,10 @@ class LivePlayer extends Fake implements AudioPlayer {
   final playback = Completer<void>();
   final calls = <String>[];
   final states = StreamController<PlayerState>.broadcast();
+
+  /// Stream errors arrive only here: just_audio drops them from
+  /// [playerStateStream].
+  final events = StreamController<PlaybackEvent>.broadcast();
   final icy = StreamController<IcyMetadata?>.broadcast();
 
   @override
@@ -22,6 +26,9 @@ class LivePlayer extends Fake implements AudioPlayer {
 
   @override
   Stream<PlayerState> get playerStateStream => states.stream;
+
+  @override
+  Stream<PlaybackEvent> get playbackEventStream => events.stream;
 
   @override
   Stream<IcyMetadata?> get icyMetadataStream => icy.stream;
@@ -68,7 +75,11 @@ class RecordingSession implements RadioMediaSession {
   void showFlight() => flights++;
 
   @override
-  void showControls({required bool flying, required bool saved}) {}
+  void showControls({
+    required bool flying,
+    required bool saved,
+    bool reconnecting = false,
+  }) {}
 
   @override
   void setStopHandler(Future<void> Function()? stop) {}
@@ -122,6 +133,19 @@ void main() {
     );
     player.playback.completeError(StateError('Disconnected'));
     await observed;
+  });
+
+  test('a stream that breaks while playing is an error', () async {
+    final player = LivePlayer();
+    final service = JustAudioService(player: player);
+    addTearDown(service.dispose);
+    player.states.add(PlayerState(true, ProcessingState.ready));
+    await pumpEventQueue();
+
+    player.events.addError(PlayerException(0, 'Source error'));
+    await pumpEventQueue();
+
+    expect(service.currentStatus, PlaybackStatus.error);
   });
 
   test('a new station starts without the title of the last one', () async {

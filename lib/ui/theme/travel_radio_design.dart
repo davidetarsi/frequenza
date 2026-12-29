@@ -232,11 +232,6 @@ abstract final class RadioCabinetDesign {
   static const dialShadowOpacity = .25;
   static const dialShadowBlur = 8.0;
   static const dialShadowOffset = Offset(0, 5);
-
-  /// The welcome page's invitation: a soft accent halo that breathes.
-  static const dialGlowOpacity = 0.45;
-  static const dialGlowBlur = 22.0;
-  static const dialGlowSpread = 6.0;
 }
 
 abstract final class RadioKeyDesign {
@@ -286,16 +281,6 @@ abstract final class RadioFavoritesDesign {
   static const inactivePresetBorderOpacity = .55;
   static const removeIconSize = 19.0;
   static const trailingInset = 4.0;
-
-  /// The count on the button that opens the list: small, on the rim.
-  static const countSize = 14.0;
-  static const countOffset = Offset(11, -11);
-  static const countPadding = EdgeInsets.symmetric(horizontal: 3);
-  static const countText = TextStyle(
-    fontSize: 9,
-    fontWeight: FontWeight.w700,
-    height: 1,
-  );
 }
 
 abstract final class CodeBadgeDesign {
@@ -308,16 +293,6 @@ abstract final class CodeBadgeDesign {
 
   static const size = Size(34, 26);
   static const borderOpacity = .55;
-}
-
-abstract final class RadioDiagnosticsDesign {
-  static const cardElevation = 2.0;
-  static const iconSize = 32.0;
-  static const badgeIconSize = 16.0;
-  static const inlineGap = 4.0;
-  static const logHeight = 200.0;
-  static const logRadius = BorderRadius.all(Radius.circular(8));
-  static const logFont = TextStyle(fontFamily: 'monospace', fontSize: 11);
 }
 
 abstract final class RouteMapDesign {
@@ -417,9 +392,6 @@ abstract final class DiaryDesign {
   static const zoomInset = 10.0;
 
   static const mapMinHeight = 180.0;
-  static const mapMaxShare = 0.45;
-  static const panelRadius = Radius.circular(22);
-  static const panelBorder = 3.0;
   static const playerBackdropTint = 0.88;
   static const barInset = EdgeInsets.fromLTRB(12, 12, 12, 14);
   static const pagePadding = EdgeInsets.fromLTRB(16, 14, 16, 10);
