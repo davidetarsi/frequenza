@@ -161,7 +161,9 @@ void main() {
     final watch = Stopwatch()..start();
     analytics.track(AppEvent.songCopied());
     analytics.track(AppEvent.songCopied());
-    expect(watch.elapsedMilliseconds, lessThan(50));
+    // Loose bound: waiting for this server would never end, while a busy CI
+    // runner can take a few tens of ms for two calls.
+    expect(watch.elapsedMilliseconds, lessThan(500));
     await settle();
     expect(asked, 2);
   });
