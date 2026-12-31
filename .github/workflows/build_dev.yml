@@ -32,6 +32,8 @@ jobs:
         with:
           distribution: 'zulu'
           java-version: '17'
+          # Le dipendenze Gradle restano in cache tra una build e l'altra.
+          cache: 'gradle'
 
       - name: 🐦 Setup Flutter
         uses: subosito/flutter-action@v2
