@@ -19,6 +19,10 @@ part 'radio_controller.g.dart';
 class RadioController extends _$RadioController {
   Object? _currentTuneToken;
 
+  /// Completed when the attempt running now ends or is abandoned (a stop,
+  /// a new flight): the catalog stops searching for it.
+  Completer<void>? _giveUp;
+
   /// The last title the stream sent, kept through the flight: the session
   /// drops titles until the station lands.
   String? _trackTitle;
@@ -78,6 +82,7 @@ class RadioController extends _$RadioController {
       _breakWindow?.cancel();
       unawaited(pauseSubscription.cancel());
       _currentTuneToken = null;
+      _abandonSearch();
       unawaited(statusSubscription.cancel());
       unawaited(trackSubscription.cancel());
       unawaited(audio.stopTuningSound());
@@ -91,12 +96,13 @@ class RadioController extends _$RadioController {
     // Landing ends the flight: a station picked before in this flight is
     // one that did not play.
     final tried = <String>{};
-    return _fly(() async {
+    return _fly((cancel) async {
       final station = await ref
           .read(radioRepositoryProvider)
           .getRandomStation(
             countries: countries,
             avoid: {..._justHeard(), ...tried},
+            cancel: cancel,
           );
       if (station != null) tried.add(station.id);
       return station;
@@ -114,7 +120,7 @@ class RadioController extends _$RadioController {
 
   /// Flies to a chosen station (e.g. a favorite), without retrying.
   Future<void> tuneTo(RadioStation station) async =>
-      _fly(() async => station, retries: 0, target: station);
+      _fly((_) async => station, retries: 0, target: station);
 
   /// Flies back to the last station left behind; it leaves the stack only
   /// once landed, so a failed or cancelled return keeps it. With nothing
@@ -123,11 +129,11 @@ class RadioController extends _$RadioController {
     final journey = state.journey;
     if (journey.canGoBack) {
       final station = journey.previous.last;
-      return _fly(() async => station, retries: 0, kind: FlightKind.back);
+      return _fly((_) async => station, retries: 0, kind: FlightKind.back);
     }
     final station = journey.landed;
     if (station == null) return;
-    await _fly(() async => station, retries: 0, kind: FlightKind.reconnect);
+    await _fly((_) async => station, retries: 0, kind: FlightKind.reconnect);
   }
 
   void _watchStall() {
@@ -162,7 +168,7 @@ class RadioController extends _$RadioController {
 
   Future<void> _reconnect(RadioStation station, {bool automatic = false}) =>
       _fly(
-        () async => station,
+        (_) async => station,
         retries: ref.read(flightTimingProvider).autoRetries,
         kind: FlightKind.reconnect,
         automatic: automatic,
@@ -187,7 +193,7 @@ class RadioController extends _$RadioController {
   /// lands only once the station really plays. An [automatic] one ignores
   /// [retries] and keeps trying for [FlightTiming.reconnectWindow].
   Future<void> _fly(
-    Future<RadioStation?> Function() pick, {
+    Future<RadioStation?> Function(Future<void> cancel) pick, {
     required int retries,
     FlightKind kind = FlightKind.forward,
     RadioStation? target,
@@ -195,6 +201,7 @@ class RadioController extends _$RadioController {
   }) async {
     final token = Object();
     _currentTuneToken = token;
+    _abandonSearch();
     _stall?.cancel();
     _pause?.cancel();
     if (!automatic) _breaks = 0;
@@ -232,20 +239,28 @@ class RadioController extends _$RadioController {
     }
   }
 
+  void _abandonSearch() {
+    final giveUp = _giveUp;
+    _giveUp = null;
+    if (giveUp != null && !giveUp.isCompleted) giveUp.complete();
+  }
+
   /// The station once it plays, or null and what went wrong.
   Future<(RadioStation?, FlightFailure)> _attempt(
-    Future<RadioStation?> Function() pick,
+    Future<RadioStation?> Function(Future<void> cancel) pick,
     FlightTiming timing,
     bool Function() current,
   ) async {
     var expired = false;
+    final giveUp = Completer<void>();
+    _giveUp = giveUp;
     // What to blame if the attempt ends now: a timeout stops it at any step.
     var reason = FlightFailure.network;
     bool alive() => current() && !expired;
     Future<RadioStation> connect() async {
       final RadioStation? station;
       try {
-        station = await pick();
+        station = await pick(giveUp.future);
       } catch (e) {
         reason = e is CatalogException ? e.reason : FlightFailure.catalog;
         rethrow;
@@ -272,6 +287,8 @@ class RadioController extends _$RadioController {
       return (null, reason);
     } finally {
       expired = true;
+      if (!giveUp.isCompleted) giveUp.complete();
+      if (identical(_giveUp, giveUp)) _giveUp = null;
     }
   }
 
@@ -327,6 +344,7 @@ class RadioController extends _$RadioController {
   Future<void> stop() async {
     final token = Object();
     _currentTuneToken = token;
+    _abandonSearch();
     _stall?.cancel();
     _pause?.cancel();
     await _audioService.stopTuningSound();
