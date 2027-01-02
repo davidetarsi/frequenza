@@ -366,10 +366,7 @@ class RadioBrowserRepository implements RadioRepository {
 /// gives up, no new request starts and the open ones are aborted.
 class _Search {
   _Search(Future<void>? cancel) {
-    cancel?.then(
-      (_) => _giveUp(),
-      onError: (Object _) => _giveUp(),
-    );
+    cancel?.then((_) => _giveUp(), onError: (Object _) => _giveUp());
   }
 
   bool _cancelled = false;
