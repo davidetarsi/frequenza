@@ -109,6 +109,113 @@ void main() {
     },
   );
 
+  group('a search the caller gives up', () {
+    /// A catalog that never answers: every request waits until it is
+    /// aborted. [requests] keeps the path of each one.
+    ({StreamingClient client, List<String> requests}) silentCatalog() {
+      final requests = <String>[];
+      final client = StreamingClient((request) {
+        requests.add(request.url.path);
+        final pending = Completer<http.StreamedResponse>();
+        (request as http.AbortableRequest).abortTrigger!.then((_) {
+          pending.completeError(http.RequestAbortedException(request.url));
+        });
+        return pending.future;
+      });
+      return (client: client, requests: requests);
+    }
+
+    test('aborts the open request and asks nothing more', () async {
+      final (:client, :requests) = silentCatalog();
+      final repository = RadioBrowserRepository(
+        client: client,
+        mirrors: ['https://first.test', 'https://second.test'],
+      );
+      addTearDown(repository.close);
+      final cancel = Completer<void>();
+      final search = expectLater(
+        repository.getRandomStation(cancel: cancel.future),
+        throwsA(isA<SearchCancelled>()),
+      );
+      await pumpEventQueue();
+      expect(requests, ['/json/countries']);
+
+      cancel.complete();
+      await search;
+      await pumpEventQueue();
+
+      expect(requests, ['/json/countries'], reason: 'no mirror, no draw');
+    });
+
+    test('stops between one country and the next', () async {
+      final requests = <String?>[];
+      final draw = Completer<void>();
+      final client = StreamingClient((request) async {
+        requests.add(request.url.queryParameters['countrycode']);
+        if (request.url.path == '/json/countries') {
+          return http.StreamedResponse(
+            Stream.value(
+              utf8.encode(
+                jsonEncode([
+                  for (final code in ['AA', 'BB', 'CC', 'DD'])
+                    {'iso_3166_1': code, 'stationcount': 1},
+                ]),
+              ),
+            ),
+            200,
+          );
+        }
+        // The first country answers with nothing, once the caller gave up.
+        await draw.future;
+        return http.StreamedResponse(Stream.value(utf8.encode('[]')), 200);
+      });
+      final repository = RadioBrowserRepository(
+        client: client,
+        mirrors: ['https://mirror.test'],
+      );
+      addTearDown(repository.close);
+      final cancel = Completer<void>();
+      final search = expectLater(
+        repository.getRandomStation(cancel: cancel.future),
+        throwsA(isA<SearchCancelled>()),
+      );
+      await pumpEventQueue();
+      expect(requests, hasLength(2));
+
+      cancel.complete();
+      draw.complete();
+      await search;
+      await pumpEventQueue();
+
+      expect(requests, hasLength(2), reason: 'no other country, no world');
+    });
+
+    test('leaves the repository working for the next search', () async {
+      final (:client, :requests) = silentCatalog();
+      final repository = RadioBrowserRepository(
+        client: client,
+        mirrors: ['https://mirror.test'],
+      );
+      addTearDown(repository.close);
+      final cancel = Completer<void>()..complete();
+      await expectLater(
+        repository.getRandomStation(cancel: cancel.future),
+        throwsA(isA<SearchCancelled>()),
+      );
+      final before = requests.length;
+      final next = Completer<void>();
+      final search = expectLater(
+        repository.getRandomStation(cancel: next.future),
+        throwsA(isA<SearchCancelled>()),
+      );
+      await pumpEventQueue();
+      expect(requests, hasLength(before + 1), reason: 'a new search asks');
+      next.complete();
+      await search;
+      expect(client.closed, isFalse);
+    });
+  });
+
   test('a stalled response is aborted before fallback', () async {
     var aborted = false;
     var calls = 0;

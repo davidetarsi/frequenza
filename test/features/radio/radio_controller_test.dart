@@ -33,12 +33,17 @@ class FakeRadioRepository implements RadioRepository {
   Set<String> lastAvoid = const {};
   final avoids = <Set<String>>[];
 
+  /// The cancel signal of each search, in order.
+  final cancels = <Future<void>>[];
+
   @override
   Future<RadioStation?> getRandomStation({
     Set<String>? countries,
     Set<String> avoid = const {},
+    Future<void>? cancel,
   }) async {
     randomCalls++;
+    if (cancel != null) cancels.add(cancel);
     lastCountries = countries;
     lastAvoid = avoid;
     avoids.add(avoid);
@@ -740,6 +745,72 @@ void main() {
       repository.pendingStation!.complete(testStation);
       await wait(10);
       expect(audioService.played, isEmpty);
+    });
+
+    group('an abandoned search is told to stop', () {
+      Future<bool> given(Future<void> cancel) async {
+        var done = false;
+        unawaited(cancel.then((_) => done = true));
+        await Future<void>.delayed(Duration.zero);
+        return done;
+      }
+
+      test('at the timeout of the attempt', () async {
+        container.updateOverrides([
+          radioRepositoryProvider.overrideWithValue(repository),
+          radioAudioServiceProvider.overrideWithValue(audioService),
+          flightTimingProvider.overrideWithValue(
+            const FlightTiming(
+              minimum: Duration(milliseconds: 50),
+              attemptTimeout: Duration(milliseconds: 300),
+              autoRetries: 0,
+            ),
+          ),
+        ]);
+        repository.pendingStation = Completer<RadioStation?>();
+        await controller.tuneRandom();
+        expect(read(), isFailed);
+        expect(await given(repository.cancels.single), isTrue);
+      });
+
+      test('when the radio is switched off', () async {
+        repository.pendingStation = Completer<RadioStation?>();
+        unawaited(controller.tuneRandom());
+        await wait(10);
+        final cancel = repository.cancels.single;
+        expect(await given(cancel), isFalse);
+
+        await controller.stop();
+
+        expect(await given(cancel), isTrue);
+        expect(read(), isOff);
+      });
+
+      test('when a new flight starts', () async {
+        repository.pendingStation = Completer<RadioStation?>();
+        unawaited(controller.tuneRandom());
+        await wait(10);
+        final first = repository.cancels.single;
+
+        unawaited(controller.tuneRandom());
+        await wait(10);
+
+        expect(await given(first), isTrue);
+        expect(repository.cancels, hasLength(2));
+        expect(await given(repository.cancels.last), isFalse);
+        await controller.stop();
+      });
+
+      test('when the controller is disposed', () async {
+        repository.pendingStation = Completer<RadioStation?>();
+        unawaited(controller.tuneRandom());
+        await wait(10);
+        final cancel = repository.cancels.single;
+
+        container.dispose();
+
+        expect(await given(cancel), isTrue);
+      });
     });
 
     test('a newer tune cancels the flight', () async {

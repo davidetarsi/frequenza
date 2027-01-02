@@ -117,10 +117,12 @@ class RadioBrowserRepository implements RadioRepository {
   Future<RadioStation?> getRandomStation({
     Set<String>? countries,
     Set<String> avoid = const {},
+    Future<void>? cancel,
   }) async {
+    final search = _Search(cancel);
     final chosen = countries == null || countries.isEmpty ? null : countries;
     final known =
-        await _loadCountries() ??
+        await _loadCountries(search) ??
         (chosen == null ? null : {for (final code in chosen) code: 1});
     RadioStation? spare;
     if (known != null) {
@@ -134,7 +136,7 @@ class RadioBrowserRepository implements RadioRepository {
         );
         if (code == null) break;
         tried.add(code);
-        final usable = await _draw(countryCode: code);
+        final usable = await _draw(search, countryCode: code);
         if (usable.isEmpty) _emptyCountries.add(code);
         final station = _choose(usable, avoid);
         if (station != null) return station;
@@ -142,7 +144,7 @@ class RadioBrowserRepository implements RadioRepository {
       }
     }
     if (chosen == null) {
-      final usable = await _draw();
+      final usable = await _draw(search);
       spare ??= usable.isEmpty ? null : usable.first;
       return _choose(usable, avoid) ?? spare;
     }
@@ -160,7 +162,10 @@ class RadioBrowserRepository implements RadioRepository {
   /// Random stations, of one country or of the whole world. The seed changes
   /// every time: the server keeps a random answer for about ten minutes, and
   /// the same request would land on the same few stations.
-  Future<List<RadioStation>> _draw({String? countryCode}) async {
+  Future<List<RadioStation>> _draw(
+    _Search search, {
+    String? countryCode,
+  }) async {
     final data = await _fetchJsonWithFallback('/json/stations/search', {
       'limit': '$drawSize',
       'hidebroken': 'true',
@@ -170,7 +175,7 @@ class RadioBrowserRepository implements RadioRepository {
       'order': 'random',
       'seed': '${_random.nextInt(1 << 32)}',
       'countrycode': ?countryCode,
-    });
+    }, search);
     if (data is! List) return const [];
     return [
       for (final raw in data)
@@ -180,10 +185,14 @@ class RadioBrowserRepository implements RadioRepository {
 
   /// The countries and how many stations each has. A failed load is not
   /// kept: the next turn of the dial tries again.
-  Future<Map<String, int>?> _loadCountries() async {
+  Future<Map<String, int>?> _loadCountries(_Search search) async {
     if (_countries case final countries?) return countries;
     try {
-      final data = await _fetchJsonWithFallback('/json/countries', const {});
+      final data = await _fetchJsonWithFallback(
+        '/json/countries',
+        const {},
+        search,
+      );
       if (data is! List) return null;
       final countries = <String, int>{
         for (final raw in data)
@@ -198,6 +207,8 @@ class RadioBrowserRepository implements RadioRepository {
               code: count.toInt(),
       };
       return countries.isEmpty ? null : _countries = countries;
+    } on SearchCancelled {
+      rethrow;
     } on Object {
       return null;
     }
@@ -251,8 +262,9 @@ class RadioBrowserRepository implements RadioRepository {
 
   Future<dynamic> _fetchJsonWithFallback(
     String path,
-    Map<String, String> queryParams,
-  ) async {
+    Map<String, String> queryParams, [
+    _Search? search,
+  ]) async {
     Object? lastError;
     var answered = false;
     final totalMirrors = _mirrors.length;
@@ -260,6 +272,7 @@ class RadioBrowserRepository implements RadioRepository {
     for (var attempt = 0; attempt < totalMirrors; attempt++) {
       final mirrorIndex = (_currentMirrorIndex + attempt) % totalMirrors;
       final baseUrl = _mirrors[mirrorIndex];
+      search?.check();
       try {
         if (_closed) throw StateError('Radio Browser repository is closed');
         final base = httpsUri(baseUrl);
@@ -267,12 +280,14 @@ class RadioBrowserRepository implements RadioRepository {
           throw FormatException('Radio Browser mirror must use HTTPS');
         }
         final uri = base.replace(path: path, queryParameters: queryParams);
-        final decoded = await _requestJson(uri);
+        final decoded = await _requestJson(uri, search);
         if (_closed) throw StateError('Radio Browser repository is closed');
+        search?.check();
         _currentMirrorIndex = mirrorIndex;
         return decoded;
       } catch (e) {
-        if (_closed) rethrow;
+        if (_closed || e is SearchCancelled) rethrow;
+        search?.check();
         lastError = e;
         // One server that answers is enough to know the network works.
         answered |= e is _BadAnswer || e is FormatException;
@@ -285,7 +300,7 @@ class RadioBrowserRepository implements RadioRepository {
     );
   }
 
-  Future<dynamic> _requestJson(Uri uri) async {
+  Future<dynamic> _requestJson(Uri uri, [_Search? search]) async {
     if (httpsUri(uri.toString()) == null) {
       throw FormatException('Invalid HTTPS request');
     }
@@ -293,12 +308,14 @@ class RadioBrowserRepository implements RadioRepository {
         .timeout(timeout, onTimeout: () => userAgent)
         .catchError((Object _) => userAgent);
     if (_closed) throw StateError('Radio Browser repository is closed');
+    search?.check();
     final safeIdentity =
         identity.length <= 256 && !identity.contains(RegExp(r'[\r\n]'))
         ? identity
         : 'Frequenza (it.davidetarsi.frequenza)';
     final abort = Completer<void>();
     _requests.add(abort);
+    search?.onCancel(abort);
     final request =
         http.AbortableRequest('GET', uri, abortTrigger: abort.future)
           ..followRedirects = false
@@ -342,6 +359,40 @@ class RadioBrowserRepository implements RadioRepository {
       bytes.add(chunk);
     }
     return jsonDecode(utf8.decode(bytes.takeBytes()));
+  }
+}
+
+/// One call to [RadioBrowserRepository.getRandomStation]: once its caller
+/// gives up, no new request starts and the open ones are aborted.
+class _Search {
+  _Search(Future<void>? cancel) {
+    cancel?.then((_) => _giveUp(), onError: (Object _) => _giveUp());
+  }
+
+  bool _cancelled = false;
+  final _open = <Completer<void>>{};
+
+  void _giveUp() {
+    _cancelled = true;
+    for (final abort in _open) {
+      if (!abort.isCompleted) abort.complete();
+    }
+    _open.clear();
+  }
+
+  /// Throws once the caller gave up.
+  void check() {
+    if (_cancelled) throw const SearchCancelled();
+  }
+
+  /// Completes [abort] when the caller gives up while the request is open.
+  void onCancel(Completer<void> abort) {
+    if (_cancelled) {
+      abort.complete();
+      return;
+    }
+    _open.add(abort);
+    abort.future.then((_) => _open.remove(abort));
   }
 }
 
