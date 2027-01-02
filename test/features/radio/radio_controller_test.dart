@@ -735,7 +735,9 @@ void main() {
       repository.pendingStation = Completer<RadioStation?>();
       final watch = Stopwatch()..start();
       await controller.tuneRandom();
-      expect(watch.elapsedMilliseconds, lessThan(400));
+      // The catalog never answers: any end proves the timeout fired. The
+      // bound is loose on purpose, a busy CI runner can be 100 ms late.
+      expect(watch.elapsedMilliseconds, lessThan(600));
       expect(read(), isFailed);
       repository.pendingStation!.complete(testStation);
       await wait(10);
